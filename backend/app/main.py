@@ -1,0 +1,140 @@
+"""
+Main FastAPI application entry point for The Grandora Hotel AI Concierge backend.
+Configures CORS, middleware, lifecycle events, and routes.
+"""
+
+import time
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.core.config import get_settings
+from app.core.logging_config import logger
+from app.rag.vector_store import TheGrandoraVectorStore
+from app.rag.retriever import TheGrandoraRetriever
+from app.rag.rag_pipeline import RAGPipeline
+from app.services.llm_service import get_llm_service
+from app.services.chat_service import ChatService
+from app.services.knowledge_service import KnowledgeService
+
+from app.api.health import router as health_router, set_health_vector_store
+from app.api.chat import router as chat_router, set_chat_service
+from app.api.feedback import router as feedback_router
+from app.api.inquiries import router as inquiries_router
+from app.api.hotel_info import router as hotel_info_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Application lifespan manager.
+    Initializes vector store, retriever, RAG pipeline, and services.
+    Ensures knowledge base documents are ingested on first run.
+    """
+    settings = get_settings()
+    logger.info(f"Initializing {settings.PROJECT_NAME} v{settings.PROJECT_VERSION} [{settings.ENVIRONMENT}]")
+
+    # 1. Initialize persistent vector store
+    vector_store = TheGrandoraVectorStore()
+    set_health_vector_store(vector_store)
+
+    # 2. Check if vector store is populated; if empty, ingest documents
+    if vector_store.count() == 0:
+        logger.info("Vector store is empty on startup. Triggering initial document ingestion...")
+        knowledge_service = KnowledgeService(vector_store)
+        res = knowledge_service.ingest_all_documents()
+        logger.info(f"Initial ingestion finished: {res.total_chunks_created} chunks indexed.")
+    else:
+        logger.info(f"Vector store loaded with {vector_store.count()} pre-existing chunks.")
+
+    # 3. Assemble RAG pipeline
+    retriever = TheGrandoraRetriever(vector_store)
+    llm_service = get_llm_service()
+    rag_pipeline = RAGPipeline(retriever=retriever, llm_service=llm_service)
+
+    # 4. Initialize chat service
+    chat_service = ChatService(rag_pipeline=rag_pipeline)
+    set_chat_service(chat_service)
+
+    logger.info("The Grandora Hotel AI Concierge Backend successfully initialized and ready for guest service.")
+
+    yield
+
+    logger.info("Shutting down The Grandora Hotel Backend.")
+
+
+def create_application() -> FastAPI:
+    """Builds and configures the FastAPI application instance."""
+    settings = get_settings()
+
+    app = FastAPI(
+        title=settings.PROJECT_NAME,
+        version=settings.PROJECT_VERSION,
+        description="Production-Grade Retrieval-Augmented Generation (RAG) Backend for The Grandora Hotel Five-Star AI Concierge.",
+        lifespan=lifespan,
+        docs_url="/docs",
+        redoc_url="/redoc",
+    )
+
+    # CORS Middleware
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    # Request Processing Timing Middleware
+    @app.middleware("http")
+    async def add_process_time_header(request: Request, call_next):
+        start_time = time.perf_counter()
+        response = await call_next(request)
+        process_time = round((time.perf_counter() - start_time) * 1000, 2)
+        response.headers["X-Process-Time-Ms"] = str(process_time)
+        return response
+
+    # Global Exception Handler
+    @app.exception_handler(Exception)
+    async def global_exception_handler(request: Request, exc: Exception):
+        logger.error(f"Unhandled Exception on {request.method} {request.url.path}: {exc}", exc_info=True)
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "detail": "An internal hotel server error occurred. Please contact the front desk if the issue persists.",
+                "path": request.url.path,
+            }
+        )
+
+    # Register Routers across /api/v1, /api, and root
+    api_prefix = settings.API_V1_PREFIX
+    for prefix in [api_prefix, "/api"]:
+        app.include_router(health_router, prefix=prefix)
+        app.include_router(chat_router, prefix=prefix)
+        app.include_router(feedback_router, prefix=prefix)
+        app.include_router(inquiries_router, prefix=prefix)
+        app.include_router(hotel_info_router, prefix=prefix)
+
+    app.include_router(health_router)  # Expose /health at root
+
+    @app.get("/", tags=["Root"])
+    async def root():
+        return {
+            "service": settings.PROJECT_NAME,
+            "version": settings.PROJECT_VERSION,
+            "status": "online",
+            "message": "Welcome to The Grandora Hotel AI Concierge API. Visit /docs for the interactive API reference.",
+            "documentation": "/docs"
+        }
+
+    return app
+
+
+app = create_application()
+
+
+if __name__ == "__main__":
+    import uvicorn
+    settings = get_settings()
+    uvicorn.run("app.main:app", host=settings.HOST, port=settings.PORT, reload=settings.DEBUG)

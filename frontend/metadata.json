@@ -1,0 +1,6 @@
+{
+  "name": "The Grandora Hotel",
+  "description": "Luxury, comfort, and hospitality paired with a RAG-powered AI hotel information assistant for rooms, dining, facilities, and guest policies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

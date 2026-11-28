@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Phone, Globe, MapPin, Clock, CheckCircle2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext.tsx';
+import type { AuthView } from '../types/auth.ts';
 import type {
   HotelOverview,
   InquiryConfirmation,
@@ -12,13 +14,16 @@ interface ContactSectionProps {
   rooms: RoomCategory[];
   preselectedRoomId: string | null;
   onOpenAi?: (prompt?: string) => void;
+  onOpenAuth?: (view?: AuthView, returnDestination?: string) => void;
 }
 
 export function ContactSection({
   overview,
   rooms,
   preselectedRoomId,
+  onOpenAuth,
 }: ContactSectionProps) {
+  const { user, session } = useAuth();
   const [form, setForm] = useState<InquirySubmission>({
     fullName: '',
     email: '',
@@ -33,6 +38,16 @@ export function ContactSection({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<InquiryConfirmation | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      setForm((prev) => ({
+        ...prev,
+        fullName: prev.fullName || (user.user_metadata?.full_name ?? ''),
+        email: prev.email || (user.email ?? ''),
+      }));
+    }
+  }, [user]);
 
   useEffect(() => {
     if (preselectedRoomId) {
@@ -66,9 +81,17 @@ export function ContactSection({
 
     setSubmitting(true);
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      };
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
+
       const response = await fetch('/api/inquiries', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(form),
       });
       const data = (await response.json()) as InquiryConfirmation & { error?: string };
@@ -154,6 +177,23 @@ export function ContactSection({
             <p className="mt-1.5 text-xs text-[#4A5260]">
               Inquiry submissions are logged directly for written follow-up by the front desk. Submitting an inquiry is not a confirmed reservation.
             </p>
+
+            {user ? (
+              <div className="mt-3.5 p-2.5 rounded-md bg-[#ECFDF5] border border-[#A7F3D0] text-xs text-[#065F46] flex items-center justify-between">
+                <span>Inquiring as <strong>{user.user_metadata?.full_name || user.email}</strong> (Verified Guest)</span>
+              </div>
+            ) : onOpenAuth ? (
+              <div className="mt-3.5 p-2.5 rounded-md bg-[#FFFBF0] border border-[#E5C996] text-xs text-[#744210] flex items-center justify-between">
+                <span>Have a Grandora guest account?</span>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('signin', '#contact')}
+                  className="font-semibold text-[#B08D57] hover:underline cursor-pointer"
+                >
+                  Sign In to pre-fill
+                </button>
+              </div>
+            ) : null}
 
             {confirmation ? (
               <div className="mt-6 p-6 rounded-lg bg-white border border-[#A7F3D0] shadow-xs">

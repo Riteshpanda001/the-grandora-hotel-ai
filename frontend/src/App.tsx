@@ -1,11 +1,17 @@
 /**
- * @license
- * SPDX-License-Identifier: Apache-2.0
+ * The Grandora Hotel - Primary Single Page Application and Route Architecture.
+ * Incorporates:
+ * - Public Hotel Landing Page & RAG Concierge
+ * - Dedicated Admin Login (/admin/login) & RBAC-Protected Admin Dashboard (/admin)
+ * - Guest-Protected Dashboard (/dashboard)
  */
 
 import { useEffect, useState } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import type { HotelKnowledgePayload } from './types/hotel.ts';
+import type { AuthView } from './types/auth.ts';
+import { useAuth } from './context/AuthContext.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { HeroSection } from './components/HeroSection.tsx';
 import { AboutSection } from './components/AboutSection.tsx';
@@ -17,6 +23,12 @@ import { PoliciesAndLocationSection } from './components/PoliciesAndLocationSect
 import { ContactSection } from './components/ContactSection.tsx';
 import { Footer } from './components/Footer.tsx';
 import { AiAssistantDrawer } from './components/AiAssistantDrawer.tsx';
+import { GuestAuthModal } from './components/GuestAuthModal.tsx';
+import { ProtectedRoute } from './components/ProtectedRoute.tsx';
+import { GuestDashboard } from './components/GuestDashboard.tsx';
+import { AdminProtectedRoute } from './components/AdminProtectedRoute.tsx';
+import { AdminLoginPage } from './components/AdminLoginPage.tsx';
+import { AdminDashboard } from './components/AdminDashboard.tsx';
 
 const SECTION_IDS = [
   'home',
@@ -29,7 +41,8 @@ const SECTION_IDS = [
   'contact',
 ];
 
-export default function App() {
+function HotelLandingPage() {
+  const { isRecoveryMode } = useAuth();
   const [hotelData, setHotelData] = useState<HotelKnowledgePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -37,19 +50,36 @@ export default function App() {
   const [aiOpen, setAiOpen] = useState(false);
   const [queuedPrompt, setQueuedPrompt] = useState<string | null>(null);
   const [preselectedRoomId, setPreselectedRoomId] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalView, setAuthModalView] = useState<AuthView>('signin');
+  const [authReturnDestination, setAuthReturnDestination] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isRecoveryMode) {
+      setAuthModalView('update-password');
+      setAuthModalOpen(true);
+    }
+  }, [isRecoveryMode]);
+
+  const handleOpenAuth = (view: AuthView = 'signin', returnDest: string | null = null) => {
+    setAuthModalView(view);
+    setAuthReturnDestination(returnDest);
+    setAuthModalOpen(true);
+  };
 
   const fetchHotelData = async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const response = await fetch('/api/hotel-info');
-      if (!response.ok) {
-        throw new Error('Unable to load The Grandora Hotel information.');
+      const res = await fetch('/api/hotel-info');
+      if (!res.ok) {
+        throw new Error(`Failed to load hotel data (HTTP ${res.status})`);
       }
-      const data = (await response.json()) as HotelKnowledgePayload;
+      const data: HotelKnowledgePayload = await res.json();
       setHotelData(data);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Unable to load hotel information.');
+      const msg = err instanceof Error ? err.message : 'Unknown error occurred';
+      setLoadError(msg);
     } finally {
       setLoading(false);
     }
@@ -59,35 +89,29 @@ export default function App() {
     void fetchHotelData();
   }, []);
 
+  // Active section scroll spy
   useEffect(() => {
-    if (!hotelData) return;
-
     const handleScroll = () => {
-      const scrollMarker = window.scrollY + 140;
-      let current = 'home';
+      const scrollPos = window.scrollY + 200;
       for (const id of SECTION_IDS) {
         const el = document.getElementById(id);
-        if (el && el.offsetTop <= scrollMarker) {
-          current = id;
+        if (el) {
+          const top = el.offsetTop;
+          const height = el.offsetHeight;
+          if (scrollPos >= top && scrollPos < top + height) {
+            setActiveSection(id);
+            break;
+          }
         }
       }
-      setActiveSection(current);
     };
-
-    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [hotelData]);
+  }, []);
 
-  const handleOpenAi = (prompt?: string) => {
-    if (prompt) {
-      setQueuedPrompt(prompt);
-    }
-    setAiOpen(true);
-  };
-
-  const scrollToSection = (selector: string) => {
-    const el = document.querySelector(selector);
+  const scrollToSection = (hash: string) => {
+    const id = hash.replace('#', '');
+    const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
@@ -98,12 +122,30 @@ export default function App() {
     scrollToSection('#contact');
   };
 
+  const handleOpenAi = (prompt?: string) => {
+    if (prompt) {
+      setQueuedPrompt(prompt);
+    }
+    setAiOpen(true);
+  };
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center">
-        <Loader2 className="w-7 h-7 text-[#B08D57] animate-spin" />
-        <p className="mt-4 font-serif text-xl text-[#1F3A5F]">The Grandora Hotel</p>
-        <p className="mt-1 text-sm text-[#4A5260]">Loading hotel information...</p>
+      <div className="min-h-screen bg-[#F3F5F8] flex flex-col items-center justify-center p-6 text-center select-none">
+        <div className="w-16 h-16 rounded-full bg-[#1F3A5F] flex items-center justify-center shadow-lg border border-[#B08D57] mb-4">
+          <img
+            src="/assets/grandora-crest-clean.png"
+            alt="The Grandora Hotel Crest"
+            className="w-10 h-10 object-contain"
+          />
+        </div>
+        <div className="flex items-center gap-2 text-[#1F3A5F] font-serif text-xl font-semibold">
+          <Loader2 className="w-5 h-5 text-[#B08D57] animate-spin" />
+          <span>The Grandora Hotel</span>
+        </div>
+        <p className="mt-2 text-xs text-[#4A5260] tracking-wider uppercase">
+          Loading Official Knowledge Base & Concierge...
+        </p>
       </div>
     );
   }
@@ -137,6 +179,7 @@ export default function App() {
         activeSection={activeSection}
         onOpenAi={handleOpenAi}
         onBookNow={() => scrollToSection('#contact')}
+        onOpenAuth={(view) => handleOpenAuth(view)}
       />
 
       <main>
@@ -171,10 +214,20 @@ export default function App() {
           rooms={hotelData.rooms}
           preselectedRoomId={preselectedRoomId}
           onOpenAi={handleOpenAi}
+          onOpenAuth={handleOpenAuth}
         />
       </main>
 
       <Footer overview={hotelData.overview} onOpenAi={() => handleOpenAi()} />
+
+      {/* Guest Authentication & Account Portal Modal */}
+      <GuestAuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        initialView={authModalView}
+        returnDestination={authReturnDestination}
+        onNavigateDestination={(dest) => scrollToSection(dest)}
+      />
 
       {/* Floating AI Assistant Launcher */}
       {!aiOpen && (
@@ -200,5 +253,56 @@ export default function App() {
         onConsumeQueuedPrompt={() => setQueuedPrompt(null)}
       />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      {/* Public Hotel Landing Page */}
+      <Route path="/" element={<HotelLandingPage />} />
+
+      {/* Dedicated Hotel Administration Login */}
+      <Route path="/admin/login" element={<AdminLoginPage />} />
+
+      {/* Protected Hotel Management Dashboard (Admin Role Only) */}
+      <Route
+        path="/admin"
+        element={
+          <AdminProtectedRoute>
+            <AdminDashboard />
+          </AdminProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/dashboard"
+        element={
+          <AdminProtectedRoute>
+            <AdminDashboard />
+          </AdminProtectedRoute>
+        }
+      />
+
+      {/* Protected Guest Dashboard (Authenticated Guest or Admin) */}
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <GuestDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/guest/dashboard"
+        element={
+          <ProtectedRoute>
+            <GuestDashboard />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Fallback to Home */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

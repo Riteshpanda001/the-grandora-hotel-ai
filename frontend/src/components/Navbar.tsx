@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Menu, MessageSquareText, X } from 'lucide-react';
+import { Menu, MessageSquareText, User as UserIcon, X, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.tsx';
+import type { AuthView } from '../types/auth.ts';
 
 interface NavbarProps {
   activeSection: string;
   onOpenAi: (initialPrompt?: string) => void;
   onBookNow: () => void;
+  onOpenAuth: (view?: AuthView) => void;
 }
 
 const NAV_ITEMS = [
@@ -17,7 +21,8 @@ const NAV_ITEMS = [
   { id: 'contact', label: 'Contact', href: '#contact' },
 ];
 
-export function Navbar({ activeSection, onOpenAi, onBookNow }: NavbarProps) {
+export function Navbar({ activeSection, onOpenAi, onBookNow, onOpenAuth }: NavbarProps) {
+  const { user, isAdmin } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -106,8 +111,43 @@ export function Navbar({ activeSection, onOpenAi, onBookNow }: NavbarProps) {
           })}
         </nav>
 
-        {/* Right: Ask AI & Book Now */}
+        {/* Right: Guest Portal, Admin Console (if authorized), Ask AI & Book Now */}
         <div className="hidden lg:flex items-center gap-3 shrink-0">
+          {user && isAdmin && (
+            <Link
+              to="/admin"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold uppercase tracking-wider bg-amber-500/20 text-[#E5C996] border border-[#B08D57] hover:bg-[#B08D57] hover:text-white transition-colors"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Admin Console</span>
+            </Link>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onOpenAuth(user ? 'portal' : 'signin')}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-sm font-medium whitespace-nowrap shrink-0 border transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57] ${
+              user
+                ? scrolled
+                  ? 'border-[#B08D57] text-[#1F3A5F] bg-[#FFFBF0] hover:bg-[#FFF7E6]'
+                  : 'border-[#E5C996] text-white bg-[#1F3A5F]/80 hover:bg-[#1F3A5F]'
+                : scrolled
+                  ? 'border-[#C9D1DC] text-[#1F3A5F] hover:border-[#B08D57] hover:text-[#B08D57] bg-white'
+                  : 'border-white/45 text-white hover:border-[#B08D57] hover:bg-[#1F3A5F]/60'
+            }`}
+          >
+            {user ? (
+              <span className="w-5 h-5 rounded-full bg-[#B08D57] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                {user.user_metadata?.full_name
+                  ? user.user_metadata.full_name.charAt(0).toUpperCase()
+                  : user.email?.charAt(0).toUpperCase() || 'G'}
+              </span>
+            ) : (
+              <UserIcon className="w-4 h-4 text-[#B08D57]" />
+            )}
+            <span>{user ? user.user_metadata?.full_name?.split(' ')[0] || 'My Account' : 'Sign In'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => onOpenAi()}
@@ -186,7 +226,30 @@ export function Navbar({ activeSection, onOpenAi, onBookNow }: NavbarProps) {
                 </a>
               );
             })}
-            <div className="pt-3 mt-2 border-t border-[#C9D1DC] flex items-center gap-3">
+            <div className="pt-3 mt-2 border-t border-[#C9D1DC] flex flex-col gap-2">
+              {user && isAdmin && (
+                <Link
+                  to="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className="w-full py-2.5 px-4 rounded-md bg-[#1F3A5F] text-[#E5C996] border border-[#B08D57] text-xs font-semibold uppercase tracking-wider hover:bg-[#2A4B78] transition-colors inline-flex items-center justify-center gap-2"
+                >
+                  <ShieldCheck className="w-4 h-4 text-[#E5C996]" />
+                  <span>Admin Console</span>
+                </Link>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenAuth(user ? 'portal' : 'signin');
+                }}
+                className="w-full py-2.5 px-4 rounded-md border border-[#B08D57] text-[#1F3A5F] text-sm font-medium hover:bg-[#FFFBF0] transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <UserIcon className="w-4 h-4 text-[#B08D57]" />
+                <span>{user ? `Guest Portal (${user.user_metadata?.full_name?.split(' ')[0] || 'My Account'})` : 'Guest Sign In / Register'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {

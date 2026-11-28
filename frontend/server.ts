@@ -147,12 +147,17 @@ async function startServer() {
     }
 
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      };
+      if (req.headers.authorization) {
+        headers['Authorization'] = String(req.headers.authorization);
+      }
+
       const fastApiResponse = await fetch(`${FASTAPI_URL}/api/inquiries`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
+        headers,
         body: JSON.stringify(body),
       });
 
@@ -168,6 +173,135 @@ async function startServer() {
         receivedAt,
         message: `Thank you, ${fullName}. Your inquiry has been received and queued for confirmation by our Front Desk (Phone: 9692229676).`,
       });
+    }
+  });
+
+  // Admin / Protected: List inquiries (Requires Admin JWT)
+  app.get('/api/inquiries', async (req, res) => {
+    try {
+      const url = new URL(`${FASTAPI_URL}/api/inquiries`);
+      for (const [key, val] of Object.entries(req.query)) {
+        if (typeof val === 'string') url.searchParams.set(key, val);
+      }
+
+      const headers: Record<string, string> = { 'Accept': 'application/json' };
+      if (req.headers.authorization) {
+        headers['Authorization'] = String(req.headers.authorization);
+      }
+
+      const fastApiResponse = await fetch(url.toString(), {
+        method: 'GET',
+        headers,
+      });
+
+      const data = await fastApiResponse.json();
+      res.status(fastApiResponse.status).json(data);
+    } catch (error) {
+      res.status(503).json({ error: 'FastAPI inquiry service unavailable.' });
+    }
+  });
+
+  // Admin / Protected: Inquiry Statistics
+  app.get('/api/inquiries/stats', async (req, res) => {
+    try {
+      const headers: Record<string, string> = { 'Accept': 'application/json' };
+      if (req.headers.authorization) {
+        headers['Authorization'] = String(req.headers.authorization);
+      }
+
+      const fastApiResponse = await fetch(`${FASTAPI_URL}/api/inquiries/stats`, {
+        method: 'GET',
+        headers,
+      });
+
+      const data = await fastApiResponse.json();
+      res.status(fastApiResponse.status).json(data);
+    } catch (error) {
+      res.status(503).json({ error: 'FastAPI inquiry service unavailable.' });
+    }
+  });
+
+  // Guest / Protected: List current guest's inquiries (Requires Authenticated JWT)
+  app.get('/api/inquiries/my', async (req, res) => {
+    try {
+      const headers: Record<string, string> = { 'Accept': 'application/json' };
+      if (req.headers.authorization) {
+        headers['Authorization'] = String(req.headers.authorization);
+      }
+
+      const fastApiResponse = await fetch(`${FASTAPI_URL}/api/inquiries/my`, {
+        method: 'GET',
+        headers,
+      });
+
+      const data = await fastApiResponse.json();
+      res.status(fastApiResponse.status).json(data);
+    } catch (error) {
+      res.status(503).json({ error: 'FastAPI inquiry service unavailable.' });
+    }
+  });
+
+  // Guest / Admin Protected: Get inquiry by reference ID
+  app.get('/api/inquiries/:referenceId', async (req, res) => {
+    try {
+      const headers: Record<string, string> = { 'Accept': 'application/json' };
+      if (req.headers.authorization) {
+        headers['Authorization'] = String(req.headers.authorization);
+      }
+
+      const fastApiResponse = await fetch(`${FASTAPI_URL}/api/inquiries/${req.params.referenceId}`, {
+        method: 'GET',
+        headers,
+      });
+
+      const data = await fastApiResponse.json();
+      res.status(fastApiResponse.status).json(data);
+    } catch (error) {
+      res.status(503).json({ error: 'FastAPI inquiry service unavailable.' });
+    }
+  });
+
+  // Admin / Protected: Update inquiry status (Requires Admin JWT)
+  app.patch('/api/inquiries/:referenceId', async (req, res) => {
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      };
+      if (req.headers.authorization) {
+        headers['Authorization'] = String(req.headers.authorization);
+      }
+
+      const fastApiResponse = await fetch(`${FASTAPI_URL}/api/inquiries/${req.params.referenceId}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify(req.body),
+      });
+
+      const data = await fastApiResponse.json();
+      res.status(fastApiResponse.status).json(data);
+    } catch (error) {
+      res.status(503).json({ error: 'FastAPI inquiry service unavailable.' });
+    }
+  });
+
+  // Admin / Protected: Delete inquiry (Requires Admin JWT)
+  app.delete('/api/inquiries/:referenceId', async (req, res) => {
+    try {
+      const headers: Record<string, string> = { 'Accept': 'application/json' };
+      if (req.headers.authorization) {
+        headers['Authorization'] = String(req.headers.authorization);
+      }
+
+      const fastApiResponse = await fetch(`${FASTAPI_URL}/api/inquiries/${req.params.referenceId}`, {
+        method: 'DELETE',
+        headers,
+      });
+
+      const data = await fastApiResponse.json();
+      res.status(fastApiResponse.status).json(data);
+    } catch (error) {
+      res.status(503).json({ error: 'FastAPI inquiry service unavailable.' });
     }
   });
 

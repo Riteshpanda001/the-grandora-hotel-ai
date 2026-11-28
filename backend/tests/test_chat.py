@@ -122,8 +122,26 @@ def test_inquiry_submission_and_retrieval(client):
     assert "referenceId" in created
     assert created["statusLabel"] == "Pending Confirmation"
 
-    # Verify retrieval
-    list_resp = client.get("/api/inquiries")
+    # Verify unauthenticated listing is blocked (HTTP 401)
+    unauth_resp = client.get("/api/inquiries")
+    assert unauth_resp.status_code == 401
+
+    # Verify retrieval with admin authorization
+    import jwt, time
+    from app.core.config import get_settings
+    settings = get_settings()
+    admin_token = jwt.encode(
+        {
+            "sub": "admin-chat-tester",
+            "email": "admin@grandora.com",
+            "aud": "authenticated",
+            "exp": int(time.time()) + 3600,
+            "app_metadata": {"role": "admin"}
+        },
+        settings.SUPABASE_JWT_SECRET or settings.SECRET_KEY,
+        algorithm="HS256"
+    )
+    list_resp = client.get("/api/inquiries", headers={"Authorization": f"Bearer {admin_token}"})
     assert list_resp.status_code == 200
     inquiries = list_resp.json()
     assert any(i["referenceId"] == created["referenceId"] for i in inquiries)

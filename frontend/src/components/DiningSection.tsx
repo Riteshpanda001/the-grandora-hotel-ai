@@ -4,15 +4,15 @@ import { ResilientImage } from './ResilientImage.tsx';
 
 interface DiningSectionProps {
   venues: DiningVenue[];
-  onOpenAi: (prompt?: string) => void;
+  onOpenAi?: (prompt?: string) => void;
 }
 
-export function DiningSection({ venues, onOpenAi }: DiningSectionProps) {
+export function DiningSection({ venues }: DiningSectionProps) {
   const signatureVenue = venues[0];
   const secondaryVenues = venues.slice(1);
 
   return (
-    <section id="dining" className="py-20 lg:py-28 bg-[#F3F5F8]">
+    <section id="dining" className="py-20 lg:py-28 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 border-b border-[#C9D1DC]">
           <div className="max-w-2xl">
@@ -26,16 +26,6 @@ export function DiningSection({ venues, onOpenAi }: DiningSectionProps) {
               Buffet breakfast is included in the room rate for all five room categories. Our multi-cuisine restaurant serves vegetarian and non-vegetarian selections, with 24-hour room service available.
             </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              onOpenAi('What are the restaurant timings, meal prices, and room service policies at The Grandora Hotel?')
-            }
-            className="text-sm font-medium text-[#1F3A5F] underline underline-offset-4 decoration-[#B08D57] hover:text-[#B08D57] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Ask AI About Dining Timings &amp; Prices
-          </button>
         </div>
 
         {/* Signature Restaurant Feature */}

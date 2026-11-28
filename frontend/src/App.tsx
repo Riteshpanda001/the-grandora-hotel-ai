@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { MessageSquareText, AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 import type { HotelKnowledgePayload } from './types/hotel.ts';
 import { Navbar } from './components/Navbar.tsx';
 import { HeroSection } from './components/HeroSection.tsx';
@@ -176,16 +176,20 @@ export default function App() {
 
       <Footer overview={hotelData.overview} onOpenAi={() => handleOpenAi()} />
 
-      {/* Discreet Floating AI Assistant Launcher */}
+      {/* Floating AI Assistant Launcher */}
       {!aiOpen && (
         <button
           type="button"
           onClick={() => handleOpenAi()}
-          aria-label="Open Grandora AI Assistant"
-          className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2.5 px-4 py-3 rounded-lg bg-[#1F3A5F] text-white text-sm font-medium border border-[#B08D57] shadow-lg hover:bg-[#2A4B78] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57]"
+          aria-label="Open Grandora AI Concierge"
+          title="Ask AI Concierge"
+          className="fixed bottom-5 right-5 z-30 p-0 rounded-full border-2 border-[#B08D57] shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer overflow-hidden bg-[#1F3A5F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57]"
         >
-          <MessageSquareText className="w-4 h-4 text-[#E5C996]" />
-          <span className="hidden sm:inline">Ask AI Concierge</span>
+          <img
+            src="/assets/ai-concierge-robot.png"
+            alt="Ask AI Concierge"
+            className="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover"
+          />
         </button>
       )}
 

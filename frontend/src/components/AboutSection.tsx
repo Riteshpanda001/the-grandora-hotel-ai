@@ -1,13 +1,12 @@
-import { MapPin, Clock } from 'lucide-react';
 import type { HotelOverview } from '../types/hotel.ts';
 import { ResilientImage } from './ResilientImage.tsx';
 
 interface AboutSectionProps {
   overview: HotelOverview;
-  onOpenAi: (prompt?: string) => void;
+  onOpenAi?: (prompt?: string) => void;
 }
 
-export function AboutSection({ overview, onOpenAi }: AboutSectionProps) {
+export function AboutSection({ overview }: AboutSectionProps) {
   return (
     <section id="about" className="py-20 lg:py-28 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -48,29 +47,6 @@ export function AboutSection({ overview, onOpenAi }: AboutSectionProps) {
                   ))}
                 </ol>
               </div>
-            </div>
-
-            <div className="mt-8 pt-6 border-t border-[#C9D1DC] flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#4A5260]">
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-[#B08D57]" />
-                  <span>{overview.address}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="w-4 h-4 text-[#B08D57]" />
-                  <span>{overview.frontDeskHours}</span>
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenAi('Tell me about The Grandora Hotel location and key property highlights.')
-                }
-                className="text-sm font-medium text-[#1F3A5F] underline underline-offset-4 decoration-[#B08D57] hover:text-[#B08D57] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                Ask AI About Location &amp; Services
-              </button>
             </div>
           </div>
 

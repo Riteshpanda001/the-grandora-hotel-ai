@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Phone, Mail, MapPin, Clock, CheckCircle2, MessageSquareText, AlertCircle } from 'lucide-react';
+import { Phone, Globe, MapPin, Clock, CheckCircle2 } from 'lucide-react';
 import type {
   HotelOverview,
   InquiryConfirmation,
@@ -11,14 +11,13 @@ interface ContactSectionProps {
   overview: HotelOverview;
   rooms: RoomCategory[];
   preselectedRoomId: string | null;
-  onOpenAi: (prompt?: string) => void;
+  onOpenAi?: (prompt?: string) => void;
 }
 
 export function ContactSection({
   overview,
   rooms,
   preselectedRoomId,
-  onOpenAi,
 }: ContactSectionProps) {
   const [form, setForm] = useState<InquirySubmission>({
     fullName: '',
@@ -102,17 +101,6 @@ export function ContactSection({
               Our front desk is staffed 24 hours a day, 7 days a week to assist with room bookings, group reservations, banquet inquiries, and guest services.
             </p>
 
-            {/* Official Draft Notice Callout */}
-            <div className="mt-6 p-4 rounded-lg bg-[#FFF7E6] border border-[#E3B35A] text-xs text-[#744210] flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-[#1F3A5F]">Official Knowledge Base Status: Draft</p>
-                <p className="mt-1">
-                  Document status is draft and not yet approved by hotel management. Items marked Pending Confirmation must not be guessed.
-                </p>
-              </div>
-            </div>
-
             <div className="mt-8 space-y-4 text-sm text-[#1B1F27]">
               <div className="flex items-start gap-3.5">
                 <MapPin className="w-5 h-5 text-[#B08D57] shrink-0 mt-0.5" />
@@ -134,13 +122,17 @@ export function ContactSection({
               </div>
 
               <div className="flex items-start gap-3.5">
-                <Mail className="w-5 h-5 text-[#B08D57] shrink-0 mt-0.5" />
+                <Globe className="w-5 h-5 text-[#B08D57] shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold text-[#1F3A5F]">Email &amp; Website</p>
-                  <a href={`mailto:${overview.email}`} className="mt-1 text-xs text-[#1D4ED8] hover:underline block">
-                    {overview.email}
+                  <p className="font-semibold text-[#1F3A5F]">Official Website</p>
+                  <a
+                    href={`https://${overview.website}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 text-xs text-[#1D4ED8] hover:underline block"
+                  >
+                    {overview.website}
                   </a>
-                  <p className="text-xs text-[#4A5260]">{overview.website}</p>
                 </div>
               </div>
 
@@ -151,17 +143,6 @@ export function ContactSection({
                   <p className="mt-1 text-xs text-[#4A5260]">{overview.frontDeskHours}</p>
                 </div>
               </div>
-            </div>
-
-            <div className="mt-8 pt-6 border-t border-[#C9D1DC]">
-              <button
-                type="button"
-                onClick={() => onOpenAi('How can I contact The Grandora Hotel front desk?')}
-                className="inline-flex items-center gap-2 text-sm font-medium text-[#1F3A5F] underline underline-offset-4 decoration-[#B08D57] hover:text-[#B08D57]"
-              >
-                <MessageSquareText className="w-4 h-4 text-[#B08D57]" />
-                <span>Ask AI About Booking Channels &amp; Policies</span>
-              </button>
             </div>
           </div>
 
@@ -213,7 +194,7 @@ export function ContactSection({
                       required
                       value={form.fullName}
                       onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                      placeholder="e.g. Ritesh Panda"
+                      placeholder="Enter your name"
                       className="w-full px-3 py-2 rounded-md border border-[#C9D1DC] bg-white text-sm text-[#1F3A5F] focus:outline-2 focus:outline-[#B08D57]"
                     />
                   </div>
@@ -226,7 +207,7 @@ export function ContactSection({
                       required
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
-                      placeholder="name@example.com"
+                      placeholder="Enter your Gmail"
                       className="w-full px-3 py-2 rounded-md border border-[#C9D1DC] bg-white text-sm text-[#1F3A5F] focus:outline-2 focus:outline-[#B08D57]"
                     />
                   </div>
@@ -241,7 +222,7 @@ export function ContactSection({
                       type="tel"
                       value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                      placeholder="+91 9692229676"
+                      placeholder="Enter your phone number"
                       className="w-full px-3 py-2 rounded-md border border-[#C9D1DC] bg-white text-sm text-[#1F3A5F] focus:outline-2 focus:outline-[#B08D57]"
                     />
                   </div>
@@ -256,7 +237,7 @@ export function ContactSection({
                     >
                       {rooms.map((r) => (
                         <option key={r.id} value={r.id}>
-                          {r.name} (₹{r.publishedRateInr ?? 0}/night)
+                          {r.name} (₹{r.publishedRateInr ?? 0})
                         </option>
                       ))}
                     </select>

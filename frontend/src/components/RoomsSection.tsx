@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, Clock, Calculator, X, MessageSquareText } from 'lucide-react';
+import { Check, Clock, Calculator, X, MessageSquareText } from 'lucide-react';
 import type { RoomCategory } from '../types/hotel.ts';
 import { ResilientImage } from './ResilientImage.tsx';
 
@@ -25,7 +25,7 @@ export function RoomsSection({
     }).format(amount);
 
   return (
-    <section id="rooms" className="py-20 lg:py-28 bg-[#F3F5F8]">
+    <section id="rooms" className="py-20 lg:py-28 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section header + Stay Estimator */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 border-b border-[#C9D1DC]">
@@ -90,19 +90,13 @@ export function RoomsSection({
                   </div>
 
                   <div className="p-6">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-serif text-2xl font-semibold text-[#1F3A5F]">
-                          {room.name}
-                        </h3>
-                        <p className="mt-1 text-xs text-[#B08D57] font-medium tracking-wide uppercase">
-                          {room.area} · {room.bedConfiguration}
-                        </p>
-                      </div>
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] shrink-0">
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>{room.rateStatusLabel}</span>
-                      </span>
+                    <div>
+                      <h3 className="font-serif text-2xl font-semibold text-[#1F3A5F]">
+                        {room.name}
+                      </h3>
+                      <p className="mt-1 text-xs text-[#B08D57] font-medium tracking-wide uppercase">
+                        {room.area} · {room.bedConfiguration}
+                      </p>
                     </div>
 
                     <p className="mt-3 text-sm text-[#4A5260] leading-relaxed">
@@ -114,10 +108,6 @@ export function RoomsSection({
                         <span className="text-[#4A5260]">Max Occupancy:</span>
                         <span className="font-medium">{room.maxOccupancy}</span>
                       </p>
-                      <p className="flex items-center justify-between">
-                        <span className="text-[#4A5260]">Breakfast:</span>
-                        <span className="font-medium text-[#047857]">Buffet Included in Room Rate</span>
-                      </p>
                     </div>
 
                     {/* Pricing display */}
@@ -128,11 +118,7 @@ export function RoomsSection({
                           <span className="font-serif text-2xl font-bold text-[#1F3A5F]">
                             {hasRate ? formatInr(room.publishedRateInr!) : 'Rate on Inquiry'}
                           </span>
-                          <span className="text-xs text-[#64748B] ml-1">/ night</span>
                         </div>
-                        <span className="text-[11px] font-medium text-[#B45309] bg-[#FEF3C7] px-2 py-0.5 rounded">
-                          Excl. GST
-                        </span>
                       </div>
 
                       {estimatedSubtotal !== null && nights > 1 && (
@@ -232,7 +218,7 @@ export function RoomsSection({
               <div className="mt-6 p-4 rounded-lg bg-[#FFF7E6] border border-[#E3B35A] text-xs text-[#744210]">
                 <p className="font-semibold text-[#1F3A5F]">Official Pricing Transparency Notice</p>
                 <p className="mt-1">
-                  Published nightly rate: <b>{formatInr(selectedRoom.publishedRateInr ?? 0)} per room, per night (INR)</b>. Excludes GST.
+                  Published rate: <b>{formatInr(selectedRoom.publishedRateInr ?? 0)} (INR)</b>.
                   Management has noted published rates as indicative until final pricing is formally confirmed.
                   Final rate and availability must be confirmed with the front desk before booking.
                 </p>

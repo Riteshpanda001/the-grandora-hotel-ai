@@ -1,13 +1,13 @@
 import { motion } from 'motion/react';
-import { ArrowRight, MessageSquareText } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { ResilientImage } from './ResilientImage.tsx';
 
 interface HeroSectionProps {
   onExploreRooms: () => void;
-  onOpenAi: () => void;
+  onOpenAi?: () => void;
 }
 
-export function HeroSection({ onExploreRooms, onOpenAi }: HeroSectionProps) {
+export function HeroSection({ onExploreRooms }: HeroSectionProps) {
   return (
     <section
       id="home"
@@ -72,20 +72,7 @@ export function HeroSection({ onExploreRooms, onOpenAi }: HeroSectionProps) {
               <span>Explore Rooms</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-
-            <button
-              type="button"
-              onClick={onOpenAi}
-              className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-md border border-white/55 bg-[#1F3A5F]/45 text-white text-sm font-medium hover:bg-white hover:text-[#1F3A5F] hover:border-white transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57]"
-            >
-              <MessageSquareText className="w-4 h-4 text-[#E5C996]" />
-              <span>Ask Our AI Assistant</span>
-            </button>
           </div>
-
-          <p className="mt-10 text-xs sm:text-sm text-white/80 tracking-wide">
-            Luxury · Comfort · Hospitality — Institute Park, Golanthara, Brahmapur (Berhampur), Odisha
-          </p>
         </motion.div>
       </div>
     </section>

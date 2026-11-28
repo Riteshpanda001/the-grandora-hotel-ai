@@ -28,7 +28,10 @@ class Settings(BaseSettings):
     CORS_ORIGINS: List[str] = ["*"]
 
     # LLM Settings
-    LLM_PROVIDER: str = "mock"  # "openai", "gemini", or "mock"
+    LLM_PROVIDER: str = "gemini"  # "grok", "gemini", "openai", or "mock"
+    GROK_API_KEY: str = ""
+    GROK_MODEL: str = "grok-2-latest"
+    GROK_BASE_URL: str = "https://api.x.ai/v1"
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o-mini"
     GEMINI_API_KEY: str = ""

@@ -69,7 +69,7 @@ OFFICIAL_HOTEL_INFO: Dict[str, Any] = {
                 "Buffet breakfast included in room rate",
                 "Daily housekeeping"
             ],
-            "imageUrl": "/src/assets/images/room_deluxe_king_1795429826585.jpg",
+            "imageUrl": "/src/assets/images/room_deluxe_original.jpg",
             "imageAlt": "The Grandora Hotel Deluxe Room with elegant king bed setup"
         },
         {
@@ -97,7 +97,7 @@ OFFICIAL_HOTEL_INFO: Dict[str, Any] = {
                 "Buffet breakfast included in room rate",
                 "Daily housekeeping"
             ],
-            "imageUrl": "/src/assets/images/room_deluxe_king_1795429826585.jpg",
+            "imageUrl": "/src/assets/images/room_premium_king.jpg",
             "imageAlt": "The Grandora Hotel Premium Room with upgraded space and king bed"
         },
         {
@@ -184,7 +184,7 @@ OFFICIAL_HOTEL_INFO: Dict[str, Any] = {
                 "In-room safe & private bath",
                 "Buffet breakfast included in room rate"
             ],
-            "imageUrl": "/src/assets/images/room_deluxe_king_1795429826585.jpg",
+            "imageUrl": "/src/assets/images/room_family_room.jpg",
             "imageAlt": "The Grandora Hotel Family Room configured for multi-guest comfort"
         }
     ],
@@ -285,7 +285,7 @@ OFFICIAL_HOTEL_INFO: Dict[str, Any] = {
                 "Hot tea, coffee, bottled water, and meals delivered to your door"
             ],
             "reservationNote": "Dial 0 from your in-room telephone to place orders.",
-            "imageUrl": "/src/assets/images/room_deluxe_king_1795429826585.jpg",
+            "imageUrl": "/src/assets/images/dining_aurelia_restaurant_1795429826616.jpg",
             "imageAlt": "The Grandora Hotel in-room dining service presentation"
         }
     ],
@@ -442,7 +442,7 @@ OFFICIAL_HOTEL_INFO: Dict[str, Any] = {
             "title": "Deluxe Room Accommodation",
             "category": "Suites",
             "caption": "Deluxe Room accommodation appointed with king bed and work desk.",
-            "imageUrl": "/src/assets/images/room_deluxe_king_1795429826585.jpg",
+            "imageUrl": "/src/assets/images/room_deluxe_original.jpg",
             "imageAlt": "Deluxe Room with king bed, crisp linens and writing desk"
         },
         {

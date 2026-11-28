@@ -21,11 +21,16 @@ class Settings(BaseSettings):
     PORT: int = 8000
     LOG_LEVEL: str = "INFO"
 
-    # Security
+    # Security & RBAC
     SECRET_KEY: str = "grandora-super-secret-key-2026"
     API_KEY: str = "grandora-concierge-secret-api-key"
     REQUIRE_API_KEY: bool = False
     CORS_ORIGINS: List[str] = ["*"]
+    SUPABASE_URL: str = ""
+    SUPABASE_JWT_SECRET: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_JWT_AUDIENCE: str = "authenticated"
+    SUPABASE_JWT_ALGORITHMS: List[str] = ["HS256", "RS256", "ES256"]
 
     # LLM Settings
     LLM_PROVIDER: str = "gemini"  # "grok", "gemini", "openai", or "mock"

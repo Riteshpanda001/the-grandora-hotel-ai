@@ -104,6 +104,22 @@ class InquiryConfirmation(BaseModel):
     message: str = Field(..., description="Detailed acknowledgement statement")
 
 
+class InquiryUpdate(BaseModel):
+    """Admin update payload for an existing inquiry."""
+    status: Optional[str] = Field(None, description="Updated status, e.g. Confirmed, Contacted, Archived")
+    adminNotes: Optional[str] = Field(None, max_length=1000, description="Internal front desk or admin notes")
+    assignedStaff: Optional[str] = Field(None, max_length=100, description="Staff member handling inquiry")
+
+
+class InquiryStats(BaseModel):
+    """Summary metrics of logged inquiries for management dashboard."""
+    total: int = 0
+    pending: int = 0
+    confirmed: int = 0
+    contacted: int = 0
+    archived: int = 0
+
+
 class FeedbackRequest(BaseModel):
     """Guest feedback on AI response."""
     session_id: str = Field(..., description="Session identifier")

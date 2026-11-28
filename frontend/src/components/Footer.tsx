@@ -1,4 +1,6 @@
 import type { HotelOverview } from '../types/hotel.ts';
+import { Link } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 
 interface FooterProps {
   overview: HotelOverview;
@@ -86,6 +88,15 @@ export function Footer({ overview }: FooterProps) {
 
         <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-white/70">
           <p>© {new Date().getFullYear()} The Grandora Hotel. All rights reserved.</p>
+          <div className="flex items-center gap-4">
+            <Link
+              to="/admin/login"
+              className="hover:text-[#E5C996] transition-colors flex items-center gap-1.5 text-[11px]"
+            >
+              <Lock className="w-3 h-3 text-[#B08D57]" />
+              <span>Staff &amp; Management Portal</span>
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

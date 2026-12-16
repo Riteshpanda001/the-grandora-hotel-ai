@@ -1,0 +1,50 @@
+# Secrets & Local Environments
+.env
+.env.*
+!.env.example
+
+# Python Caches & Virtual Environments
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+venv/
+.venv/
+env/
+ENV/
+
+# Logs & Temporary Files
+*.log
+logs/
+*.tmp
+*.temp
+
+# Private Databases, Backups & Test Suites
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.bak
+*.bak.*
+*.pre_restore*
+data/
+data/*.db*
+data/backups/
+tests/
+scripts/__pycache__/
+
+# Git Metadata & Editor Files
+.git/
+.gitignore
+.dockerignore
+Dockerfile
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

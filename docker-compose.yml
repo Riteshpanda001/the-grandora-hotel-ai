@@ -1,0 +1,66 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: grandora-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      ENVIRONMENT: production
+      HOST: 0.0.0.0
+      PORT: 8000
+      DATA_DIR: /app/data
+      VECTOR_STORE_DIR: /app/vector_store
+      # Trust internal Docker bridge hops so FastAPI accepts Express X-Forwarded-For
+      TRUSTED_PROXIES: '["127.0.0.1","::1","172.16.0.0/12","10.0.0.0/8"]'
+    # Keep FastAPI private to internal Docker network; traffic enters via Express Gateway (:3000)
+    expose:
+      - "8000"
+    volumes:
+      - grandora_data:/app/data
+      - grandora_vector_store:/app/vector_store
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    stop_grace_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
+    container_name: grandora-frontend
+    restart: unless-stopped
+    env_file:
+      - ./frontend/.env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      BACKEND_URL: http://backend:8000
+      FASTAPI_URL: http://backend:8000
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    stop_grace_period: 15s
+
+volumes:
+  grandora_data:
+    driver: local
+  grandora_vector_store:
+    driver: local

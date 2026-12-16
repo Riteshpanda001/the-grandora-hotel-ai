@@ -1,8 +1,30 @@
+# Dependencies
 node_modules/
+
+# Compiled & Build Output
 build/
 dist/
+dist-server/
+server.js
+*.tsbuildinfo
+
+# Caches, Coverage & Test Output
 coverage/
-.DS_Store
-*.log
-.env*
+.vite/
+.eslintcache
+playwright-report/
+
+# Environment Files (preserve .env.example)
+.env
+.env.*
 !.env.example
+
+# Logs, Temp, AI Studio & OS Files
+*.log
+logs/
+*.tmp
+*.temp
+.aistudio/
+.tempmediaStorage/
+.DS_Store
+Thumbs.db

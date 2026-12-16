@@ -4,22 +4,18 @@ based on Version 4.0 | Corrected edition | 23 November 2026.
 """
 
 from pathlib import Path
+from typing import Optional
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
 from reportlab.lib.units import inch
 
-pdf_path = Path(__file__).resolve().parent.parent / "knowledge_base" / "documents" / "The_Grandora_Hotel_Knowledge_Base.pdf"
-pdf_path.parent.mkdir(parents=True, exist_ok=True)
-
-doc = SimpleDocTemplate(
-    str(pdf_path),
-    pagesize=letter,
-    rightMargin=40,
-    leftMargin=40,
-    topMargin=40,
-    bottomMargin=40
+DEFAULT_PDF_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "knowledge_base"
+    / "documents"
+    / "The_Grandora_Hotel_Knowledge_Base.pdf"
 )
 
 styles = getSampleStyleSheet()
@@ -452,5 +448,23 @@ story.append(t_hist)
 story.append(Spacer(1, 10))
 story.append(Paragraph("<b>13.2 Status and approval:</b> DRAFT – not yet approved by hotel management. General Manager: Ritesh Kumar Panda. Owner: The Grandora Hotel management.", body_style))
 
-doc.build(story)
-print(f"Generated official PDF successfully at: {pdf_path}")
+
+def generate_pdf(output_path: Optional[Path] = None) -> Path:
+    """Builds and writes the official knowledge-base PDF on explicit invocation only."""
+    target_path = Path(output_path) if output_path else DEFAULT_PDF_PATH
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    doc = SimpleDocTemplate(
+        str(target_path),
+        pagesize=letter,
+        rightMargin=40,
+        leftMargin=40,
+        topMargin=40,
+        bottomMargin=40,
+    )
+    doc.build(list(story))
+    print(f"Generated official PDF successfully at: {target_path}")
+    return target_path
+
+
+if __name__ == "__main__":
+    generate_pdf()

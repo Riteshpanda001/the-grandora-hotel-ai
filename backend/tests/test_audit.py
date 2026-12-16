@@ -18,11 +18,16 @@ import time
 import os
 import glob
 import re
+from datetime import date, timedelta
 import jwt
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 from app.core.config import get_settings
+
+
+def _future_date(days: int) -> str:
+    return (date.today() + timedelta(days=days)).isoformat()
 
 
 @pytest.fixture(scope="module")
@@ -98,8 +103,8 @@ def test_guest_can_view_only_own_inquiries(client):
         "email": "guestA@example.com",
         "phone": "+91 98765 43210",
         "roomId": "deluxe-room",
-        "checkInDate": "2026-12-01",
-        "checkOutDate": "2026-12-03",
+        "checkInDate": _future_date(5),
+        "checkOutDate": _future_date(7),
         "guests": 2,
         "inquiryType": "Reservation Inquiry",
         "specialRequests": "Near elevator",
@@ -115,8 +120,8 @@ def test_guest_can_view_only_own_inquiries(client):
         "email": "guestB@example.com",
         "phone": "+91 98765 43211",
         "roomId": "executive-suite",
-        "checkInDate": "2026-12-05",
-        "checkOutDate": "2026-12-08",
+        "checkInDate": _future_date(10),
+        "checkOutDate": _future_date(13),
         "guests": 2,
         "inquiryType": "Reservation Inquiry",
         "specialRequests": "Quiet room",
@@ -146,8 +151,8 @@ def test_guest_cannot_access_another_guests_inquiry(client):
         "email": "guestB@example.com",
         "phone": "+91 98765 43211",
         "roomId": "executive-suite",
-        "checkInDate": "2026-12-05",
-        "checkOutDate": "2026-12-08",
+        "checkInDate": _future_date(11),
+        "checkOutDate": _future_date(14),
         "guests": 2,
         "inquiryType": "Reservation Inquiry",
     }, headers=headers_b)
@@ -194,8 +199,8 @@ def test_admin_access_dashboard_and_manage_inquiries(client):
         "email": "manageable@example.com",
         "phone": "+91 99999 00000",
         "roomId": "deluxe-room",
-        "checkInDate": "2026-12-10",
-        "checkOutDate": "2026-12-12",
+        "checkInDate": "2027-06-10",
+        "checkOutDate": "2027-06-12",
         "guests": 1,
         "inquiryType": "Reservation Inquiry",
     })
@@ -274,16 +279,19 @@ def test_security_no_secrets_in_frontend_bundle():
     assert len(dist_files) > 0, "Production build assets not found; run npm run build first."
 
     prohibited_strings = [
+        "SUPABASE_SECRET_KEY",
         "SUPABASE_SERVICE_ROLE_KEY",
         "SUPABASE_JWT_SECRET",
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",  # raw secret-bearing JWT mock
     ]
+    secret_key_regex = re.compile(r"sb_secret_[A-Za-z0-9\-_]{12,}")
 
     for asset_path in dist_files:
         with open(asset_path, "r", encoding="utf-8") as f:
             content = f.read()
             for secret_term in prohibited_strings:
                 assert secret_term not in content, f"Prohibited secret '{secret_term}' leaked in {asset_path}!"
+            assert not secret_key_regex.search(content), f"Supabase secret API key leaked in {asset_path}!"
 
 
 def test_security_no_credentials_logged():

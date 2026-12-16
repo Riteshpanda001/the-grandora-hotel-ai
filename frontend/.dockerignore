@@ -1,0 +1,34 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+dist-server/
+build/
+server.js
+coverage/
+.vite/
+.eslintcache
+*.tsbuildinfo
+
+# Secrets & Local Environments
+.env
+.env.*
+!.env.example
+
+# Logs, Temp, Tests & AI Studio Artifacts
+*.log
+logs/
+*.tmp
+*.temp
+src/test/
+.aistudio/
+.tempmediaStorage/
+
+# Git Metadata & Editor Files
+.git/
+.gitignore
+.dockerignore
+Dockerfile
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

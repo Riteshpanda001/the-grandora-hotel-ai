@@ -1,35 +1,73 @@
-# Dependencies
+# Dependencies & Virtual Environments
 node_modules/
 __pycache__/
+**/__pycache__/
 *.py[cod]
 *$py.class
 venv/
 .venv/
 env/
-
-# Environment files
-.env
-.env.local
-.env.*.local
-!.env.example
-
-# Build artifacts
-dist/
-build/
+ENV/
 *.egg-info/
-.coverage
-htmlcov/
-.pytest_cache/
+.eggs/
 
-# Runtime data and stores
+# Environment Files (never ignore .env.example templates)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Build, Compiled, Test & Coverage Artifacts
+dist/
+dist-server/
+build/
+coverage/
+htmlcov/
+.coverage
+.pytest_cache/
+**/.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.vite/
+.eslintcache
+*.tsbuildinfo
+frontend/server.js
+
+# Private Databases, Backups & Runtime State
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.bak
+*.bak.*
+*.pre_restore*
+backend/data/
+backend/data/*.db*
+backend/data/backups/
 vector_store/*.npy
 vector_store/*.json
+vector_store/*.db*
+vector_store/*.bak*
+backend/vector_store/*.npy
+backend/vector_store/*.json
+backend/vector_store/*.db*
+backend/vector_store/*.bak*
 knowledge_base/processed/*
 !knowledge_base/processed/.gitkeep
+backend/knowledge_base/processed/*
+!backend/knowledge_base/processed/.gitkeep
 
-# IDE and OS files
+# Logs, Scratch, AI Studio & IDE/OS Artifacts
+*.log
+logs/
+*.tmp
+*.temp
+.aistudio/
+.tempmediaStorage/
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-*.log

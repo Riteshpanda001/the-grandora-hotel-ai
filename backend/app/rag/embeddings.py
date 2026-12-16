@@ -5,7 +5,9 @@ OpenAI Embeddings, and Google Gemini Embeddings.
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Optional
+import hashlib
+import threading
+from typing import Dict, List, Optional
 import numpy as np
 from app.core.config import get_settings
 from app.core.logging_config import logger
@@ -40,30 +42,64 @@ class FastLocalEmbedding(BaseEmbedding):
     def __init__(self, max_features: int = 384):
         self._max_features = max_features
         self._fitted = False
+        self._corpus_signature: Optional[str] = None
+        self._vectorizer = self._create_vectorizer()
+
+    def _create_vectorizer(self):
         from sklearn.feature_extraction.text import TfidfVectorizer
-        self._vectorizer = TfidfVectorizer(
+        return TfidfVectorizer(
             analyzer="char_wb",
             ngram_range=(3, 5),
-            max_features=max_features,
+            max_features=self._max_features,
             norm="l2",
-            sublinear_tf=True
+            sublinear_tf=True,
         )
 
     @property
     def dimension(self) -> int:
         return self._max_features
 
+    @property
+    def is_fitted(self) -> bool:
+        return self._fitted
+
+    @property
+    def corpus_signature(self) -> Optional[str]:
+        return self._corpus_signature
+
+    @staticmethod
+    def compute_corpus_signature(texts: List[str]) -> str:
+        """Computes a deterministic digest for the ordered corpus used to fit TF-IDF."""
+        return hashlib.sha256("\n".join(texts).encode("utf-8")).hexdigest()
+
+    def fit(self, texts: List[str], force: bool = False) -> bool:
+        """
+        Fits (or refits when force=True) TF-IDF vocabulary & IDF weights on the full corpus.
+        Returns True if the vectorizer was fitted/refitted during this call.
+        """
+        if not texts:
+            return False
+        sig = self.compute_corpus_signature(texts)
+        if not force and self._fitted:
+            return False
+        if self._fitted and self._corpus_signature == sig:
+            return False
+
+        self._vectorizer = self._create_vectorizer()
+        self._vectorizer.fit(texts)
+        self._fitted = True
+        self._corpus_signature = sig
+        return True
+
     def fit_if_needed(self, texts: List[str]) -> None:
         """Fits vocabulary on corpus if not already fitted."""
-        if not self._fitted and texts:
-            self._vectorizer.fit(texts)
-            self._fitted = True
+        self.fit(texts, force=False)
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         if not texts:
             return []
         if not self._fitted:
-            self.fit_if_needed(texts)
+            self.fit(texts, force=True)
         try:
             mat = self._vectorizer.transform(texts).toarray()
             # If fewer than max_features, pad with zeros
@@ -77,7 +113,6 @@ class FastLocalEmbedding(BaseEmbedding):
 
     def embed_query(self, text: str) -> List[float]:
         if not self._fitted:
-            # Fallback hash vector
             return self._hash_fallback(text)
         mat = self._vectorizer.transform([text]).toarray()
         if mat.shape[1] < self._max_features:
@@ -90,13 +125,14 @@ class FastLocalEmbedding(BaseEmbedding):
         return vec.tolist()
 
     def _hash_fallback(self, text: str) -> List[float]:
-        """Deterministic hashing fallback if vectorizer is not yet fitted."""
+        """Deterministic CRC32 hashing fallback if vectorizer is not yet fitted."""
+        import zlib
         vec = np.zeros(self._max_features, dtype=np.float32)
         words = text.lower().split()
         if not words:
             return vec.tolist()
         for w in words:
-            h = hash(w) % self._max_features
+            h = zlib.crc32(w.encode("utf-8")) % self._max_features
             vec[h] += 1.0
         norm = np.linalg.norm(vec)
         if norm > 0:
@@ -114,7 +150,6 @@ class SentenceTransformerEmbedding(BaseEmbedding):
             self.model = SentenceTransformer(model_name, local_files_only=True)
         except Exception as e:
             logger.info(f"Model not found in local cache: {e}. Attempting download or fallback...")
-            # If offline, this raises so caller immediately falls back to FastLocalEmbedding
             self.model = SentenceTransformer(model_name)
         self._dim = self.model.get_sentence_embedding_dimension()
 
@@ -158,11 +193,11 @@ class OpenAIEmbedding(BaseEmbedding):
 
 
 class GeminiEmbedding(BaseEmbedding):
-    """Google Gemini Embedding provider."""
+    """Google Gemini Embedding provider using the official google-genai SDK."""
 
-    def __init__(self, api_key: str, model: str = "models/text-embedding-004"):
-        import google.generativeai as genai
-        genai.configure(api_key=api_key)
+    def __init__(self, api_key: str, model: str = "text-embedding-004"):
+        from google import genai
+        self.client = genai.Client(api_key=api_key)
         self.model = model
         self._dim = 768
 
@@ -173,55 +208,59 @@ class GeminiEmbedding(BaseEmbedding):
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         if not texts:
             return []
-        import google.generativeai as genai
-        res = genai.embed_content(model=self.model, content=texts, task_type="retrieval_document")
-        return res["embedding"]
+        results: List[List[float]] = []
+        batch_size = 100
+        for i in range(0, len(texts), batch_size):
+            batch = texts[i:i + batch_size]
+            res = self.client.models.embed_content(model=self.model, contents=batch)
+            results.extend(list(emb.values) for emb in res.embeddings)
+        return results
 
     def embed_query(self, text: str) -> List[float]:
-        import google.generativeai as genai
-        res = genai.embed_content(model=self.model, content=text, task_type="retrieval_query")
-        return res["embedding"]
+        res = self.client.models.embed_content(model=self.model, contents=text)
+        return list(res.embeddings[0].values)
 
 
-_EMBEDDING_SINGLETON: Optional[BaseEmbedding] = None
+_EMBEDDING_INSTANCES: Dict[str, BaseEmbedding] = {}
+_EMBEDDING_LOCK = threading.Lock()
 
 
 def get_embedding_model(provider: Optional[str] = None) -> BaseEmbedding:
-    """Factory creating and caching the configured embedding provider."""
-    global _EMBEDDING_SINGLETON
-    if _EMBEDDING_SINGLETON is not None:
-        return _EMBEDDING_SINGLETON
-
+    """Factory creating and caching embedding providers keyed cleanly by resolved provider."""
     settings = get_settings()
     target_provider = (provider or settings.EMBEDDING_PROVIDER).lower()
 
-    if target_provider in ("fast", "tfidf", "local_fast"):
-        logger.info("Initializing FastLocalEmbedding (TF-IDF subword vectorizer)...")
-        _EMBEDDING_SINGLETON = FastLocalEmbedding()
-        return _EMBEDDING_SINGLETON
+    with _EMBEDDING_LOCK:
+        if target_provider in _EMBEDDING_INSTANCES:
+            return _EMBEDDING_INSTANCES[target_provider]
 
-    if target_provider == "openai" and settings.OPENAI_API_KEY:
-        try:
-            logger.info("Initializing OpenAI Embeddings...")
-            _EMBEDDING_SINGLETON = OpenAIEmbedding(api_key=settings.OPENAI_API_KEY)
-            return _EMBEDDING_SINGLETON
-        except Exception as e:
-            logger.warning(f"Failed to initialize OpenAI Embeddings: {e}. Falling back...")
+        model: Optional[BaseEmbedding] = None
 
-    if target_provider == "gemini" and settings.GEMINI_API_KEY:
-        try:
-            logger.info("Initializing Gemini Embeddings...")
-            _EMBEDDING_SINGLETON = GeminiEmbedding(api_key=settings.GEMINI_API_KEY)
-            return _EMBEDDING_SINGLETON
-        except Exception as e:
-            logger.warning(f"Failed to initialize Gemini Embeddings: {e}. Falling back...")
+        if target_provider in ("fast", "tfidf", "local_fast"):
+            logger.info("Initializing FastLocalEmbedding (TF-IDF subword vectorizer)...")
+            model = FastLocalEmbedding()
 
-    # Default: Try SentenceTransformer, fallback to FastLocalEmbedding
-    try:
-        logger.info(f"Initializing Local SentenceTransformer ({settings.LOCAL_EMBEDDING_MODEL})...")
-        _EMBEDDING_SINGLETON = SentenceTransformerEmbedding(model_name=settings.LOCAL_EMBEDDING_MODEL)
-        return _EMBEDDING_SINGLETON
-    except Exception as e:
-        logger.warning(f"SentenceTransformer not available or failed: {e}. Using FastLocalEmbedding.")
-        _EMBEDDING_SINGLETON = FastLocalEmbedding()
-        return _EMBEDDING_SINGLETON
+        elif target_provider == "openai" and settings.OPENAI_API_KEY:
+            try:
+                logger.info("Initializing OpenAI Embeddings...")
+                model = OpenAIEmbedding(api_key=settings.OPENAI_API_KEY)
+            except Exception as e:
+                logger.warning(f"Failed to initialize OpenAI Embeddings: {e}. Falling back...")
+
+        elif target_provider == "gemini" and settings.GEMINI_API_KEY:
+            try:
+                logger.info("Initializing Gemini Embeddings...")
+                model = GeminiEmbedding(api_key=settings.GEMINI_API_KEY)
+            except Exception as e:
+                logger.warning(f"Failed to initialize Gemini Embeddings: {e}. Falling back...")
+
+        if model is None:
+            try:
+                logger.info(f"Initializing Local SentenceTransformer ({settings.LOCAL_EMBEDDING_MODEL})...")
+                model = SentenceTransformerEmbedding(model_name=settings.LOCAL_EMBEDDING_MODEL)
+            except Exception as e:
+                logger.warning(f"SentenceTransformer not available or failed: {e}. Using FastLocalEmbedding.")
+                model = FastLocalEmbedding()
+
+        _EMBEDDING_INSTANCES[target_provider] = model
+        return model

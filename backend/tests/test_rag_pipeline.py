@@ -60,7 +60,8 @@ def test_llm_service_safe_fallback_no_hallucination():
     reply = llm_service.generate_response(prompt="What is the Deluxe rate?", context=context)
     assert len(reply) > 20
     assert "9692229676" in reply
-    assert "GEMINI_API_KEY" in reply
+    assert "temporarily unavailable" in reply
+    assert "GEMINI_API_KEY" not in reply
 
     # When context is absent, must direct to front desk rather than inventing false facts
     empty_reply = llm_service.generate_response(prompt="What is the price of a helicopter tour?", context="")

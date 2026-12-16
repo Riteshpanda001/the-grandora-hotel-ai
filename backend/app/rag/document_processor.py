@@ -3,7 +3,8 @@ Document normalization, deduplication, and metadata enrichment.
 """
 
 import hashlib
-from datetime import datetime
+import re
+from datetime import datetime, timezone
 from typing import List
 from app.rag.document_loader import Document
 from app.core.logging_config import logger
@@ -14,12 +15,12 @@ class DocumentProcessor:
 
     @staticmethod
     def clean_text(text: str) -> str:
-        """Removes abnormal whitespace, replaces strange symbols."""
+        """Removes abnormal whitespace and normalizes currency/glyph artifacts."""
         if not text:
             return ""
-        # Collapse multiple spaces and tabs
-        lines = [line.strip() for line in text.split("\n")]
-        # Filter empty lines while preserving paragraph boundaries
+        cleaned = re.sub(r"\u25a0\s*(\d)", r"INR \1", text)
+        cleaned = re.sub(r"[ \t]+", " ", cleaned)
+        lines = [line.strip() for line in cleaned.split("\n")]
         cleaned_lines = []
         for line in lines:
             if line:
@@ -30,8 +31,9 @@ class DocumentProcessor:
 
     @classmethod
     def process(cls, documents: List[Document]) -> List[Document]:
-        """Processes and enriches a list of Document instances."""
+        """Processes, deduplicates identical pages, and enriches Document instances."""
         processed_docs: List[Document] = []
+        seen_hashes = set()
         logger.info(f"Processing {len(documents)} raw documents...")
 
         for doc in documents:
@@ -39,14 +41,17 @@ class DocumentProcessor:
             if not cleaned_content:
                 continue
 
-            # Compute content hash for tracking changes
-            content_hash = hashlib.md5(cleaned_content.encode("utf-8")).hexdigest()
+            content_hash = hashlib.sha256(cleaned_content.encode("utf-8")).hexdigest()
+            dedup_key = f"{doc.metadata.get('source', '')}:{doc.metadata.get('page_number', 1)}:{content_hash}"
+            if dedup_key in seen_hashes:
+                continue
+            seen_hashes.add(dedup_key)
 
             new_meta = dict(doc.metadata)
             new_meta.update({
                 "content_hash": content_hash,
                 "char_length": len(cleaned_content),
-                "processed_at": datetime.utcnow().isoformat(),
+                "processed_at": datetime.now(timezone.utc).isoformat(),
             })
 
             processed_docs.append(Document(page_content=cleaned_content, metadata=new_meta))

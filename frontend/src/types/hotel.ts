@@ -123,6 +123,17 @@ export interface ChatMessage {
   sources?: ChatSourceCitation[];
   timestamp: string;
   isError?: boolean;
+  retryPrompt?: string;
+  feedbackRating?: 1 | 5 | null;
+}
+
+export interface ChatSessionSummary {
+  session_id: string;
+  title: string;
+  created_at: string;
+  last_active_at: string;
+  expires_at: string;
+  message_count: number;
 }
 
 export interface InquirySubmission {
@@ -142,4 +153,21 @@ export interface InquiryConfirmation {
   statusLabel: string;
   receivedAt: string;
   message: string;
+  claimToken?: string | null;
+}
+
+export interface GuestInquiryRecord {
+  referenceId: string;
+  receivedAt: string;
+  updatedAt?: string | null;
+  fullName: string;
+  email: string;
+  phone?: string;
+  checkInDate?: string | null;
+  checkOutDate?: string | null;
+  guests: number;
+  roomId: string;
+  inquiryType: string;
+  message?: string;
+  status: 'Pending Confirmation' | 'Contacted' | 'Confirmed' | 'Archived' | string;
 }

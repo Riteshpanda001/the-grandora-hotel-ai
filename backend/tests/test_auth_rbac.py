@@ -15,6 +15,7 @@ Verifies:
 """
 
 import time
+from datetime import datetime, timedelta, timezone
 import jwt
 import pytest
 from fastapi.testclient import TestClient
@@ -36,6 +37,7 @@ def make_test_token(
     expired: bool = False,
     wrong_key: bool = False,
     aud: str = "authenticated",
+    email_verified: bool = False,
 ) -> str:
     """Helper creating cryptographically signed HS256 tokens for testing."""
     settings = get_settings()
@@ -58,6 +60,9 @@ def make_test_token(
             "full_name": "Test User",
         }
     }
+
+    if email_verified:
+        payload["email_verified"] = True
 
     if user_metadata_role:
         payload["user_metadata"]["role"] = user_metadata_role
@@ -191,26 +196,31 @@ def test_public_inquiry_submission_and_guest_isolation(client):
     other_email = "other.guest@example.in"
 
     # Submit inquiry for guest A
+    in_a = (datetime.now(timezone.utc) + timedelta(days=10)).strftime("%Y-%m-%d")
+    out_a = (datetime.now(timezone.utc) + timedelta(days=12)).strftime("%Y-%m-%d")
     sub_a = client.post("/api/inquiries", json={
         "fullName": "Isolated Guest",
         "email": guest_email,
         "phone": "+91 91111 22222",
-        "checkInDate": "2026-12-20",
-        "checkOutDate": "2026-12-22",
+        "checkInDate": in_a,
+        "checkOutDate": out_a,
         "guests": 2,
         "roomId": "deluxe-room",
         "inquiryType": "Reservation Inquiry",
     })
     assert sub_a.status_code == 201
     ref_a = sub_a.json()["referenceId"]
+    claim_a = sub_a.json()["claimToken"]
 
     # Submit inquiry for guest B
+    in_b = (datetime.now(timezone.utc) + timedelta(days=15)).strftime("%Y-%m-%d")
+    out_b = (datetime.now(timezone.utc) + timedelta(days=17)).strftime("%Y-%m-%d")
     sub_b = client.post("/api/inquiries", json={
         "fullName": "Other Guest",
         "email": other_email,
         "phone": "+91 93333 44444",
-        "checkInDate": "2026-12-25",
-        "checkOutDate": "2026-12-27",
+        "checkInDate": in_b,
+        "checkOutDate": out_b,
         "guests": 1,
         "roomId": "executive-suite",
         "inquiryType": "Reservation Inquiry",
@@ -218,13 +228,32 @@ def test_public_inquiry_submission_and_guest_isolation(client):
     assert sub_b.status_code == 201
     ref_b = sub_b.json()["referenceId"]
 
-    # Guest A signs in and calls /api/inquiries/my
-    guest_token = make_test_token(sub="guest-a-id", email=guest_email, role="guest")
+    # Unverified guest token cannot implicitly view or claim public inquiry by email alone
+    unverified_token = make_test_token(sub="guest-a-id", email=guest_email, role="guest", email_verified=False)
+    pre_claim_resp = client.get("/api/inquiries/my", headers={"Authorization": f"Bearer {unverified_token}"})
+    assert pre_claim_resp.status_code == 200
+    assert not any(i["referenceId"] == ref_a for i in pre_claim_resp.json())
+    assert client.post(
+        "/api/inquiries/claim",
+        json={"referenceId": ref_a, "claimToken": claim_a},
+        headers={"Authorization": f"Bearer {unverified_token}"},
+    ).status_code == 403
+
+    # Guest A signs in with verified email and explicitly claims unowned ref_a using claimToken
+    guest_token = make_test_token(sub="guest-a-id", email=guest_email, role="guest", email_verified=True)
+    claim_resp = client.post(
+        "/api/inquiries/claim",
+        json={"referenceId": ref_a, "claimToken": claim_a},
+        headers={"Authorization": f"Bearer {guest_token}"},
+    )
+    assert claim_resp.status_code == 200
+    assert ref_a in claim_resp.json()["linkedReferences"]
+
     my_resp = client.get("/api/inquiries/my", headers={"Authorization": f"Bearer {guest_token}"})
     assert my_resp.status_code == 200
     my_inquiries = my_resp.json()
 
-    # Guest A should see ref_a, but NOT ref_b
+    # Guest A sees owned ref_a, but NOT ref_b
     assert any(i["referenceId"] == ref_a for i in my_inquiries)
     assert not any(i["referenceId"] == ref_b for i in my_inquiries)
 
@@ -249,11 +278,13 @@ def test_admin_full_management_lifecycle(client):
     admin_headers = {"Authorization": f"Bearer {admin_token}"}
 
     # 1. Create a test inquiry
+    vip_in = (datetime.now(timezone.utc) + timedelta(days=20)).strftime("%Y-%m-%d")
+    vip_out = (datetime.now(timezone.utc) + timedelta(days=23)).strftime("%Y-%m-%d")
     create_resp = client.post("/api/inquiries", json={
         "fullName": "VIP Admin Test Guest",
         "email": "vip.test@example.com",
-        "checkInDate": "2026-12-15",
-        "checkOutDate": "2026-12-18",
+        "checkInDate": vip_in,
+        "checkOutDate": vip_out,
         "guests": 3,
         "roomId": "presidential-suite",
         "inquiryType": "Suite Reservation",
@@ -322,8 +353,8 @@ def test_guest_ownership_and_anti_tampering(client):
         "fullName": "Guest Alpha",
         "email": "guest_a@example.com",
         "phone": "+91 90000 11111",
-        "checkInDate": "2026-12-10",
-        "checkOutDate": "2026-12-12",
+        "checkInDate": "2027-06-10",
+        "checkOutDate": "2027-06-12",
         "guests": 2,
         "roomId": "deluxe-room",
         "inquiryType": "Reservation Inquiry",

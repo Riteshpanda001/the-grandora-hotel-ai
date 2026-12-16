@@ -6,29 +6,53 @@
  * - Guest-Protected Dashboard (/dashboard)
  */
 
-import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Routes, Route, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import type { HotelKnowledgePayload } from './types/hotel.ts';
 import type { AuthView } from './types/auth.ts';
 import { useAuth } from './context/AuthContext.tsx';
-import { Navbar } from './components/Navbar.tsx';
-import { HeroSection } from './components/HeroSection.tsx';
-import { AboutSection } from './components/AboutSection.tsx';
-import { RoomsSection } from './components/RoomsSection.tsx';
-import { FacilitiesSection } from './components/FacilitiesSection.tsx';
-import { DiningSection } from './components/DiningSection.tsx';
-import { GallerySection } from './components/GallerySection.tsx';
-import { PoliciesAndLocationSection } from './components/PoliciesAndLocationSection.tsx';
-import { ContactSection } from './components/ContactSection.tsx';
-import { Footer } from './components/Footer.tsx';
-import { AiAssistantDrawer } from './components/AiAssistantDrawer.tsx';
-import { GuestAuthModal } from './components/GuestAuthModal.tsx';
-import { ProtectedRoute } from './components/ProtectedRoute.tsx';
-import { GuestDashboard } from './components/GuestDashboard.tsx';
-import { AdminProtectedRoute } from './components/AdminProtectedRoute.tsx';
-import { AdminLoginPage } from './components/AdminLoginPage.tsx';
-import { AdminDashboard } from './components/AdminDashboard.tsx';
+import { isSafeSectionHash, isSessionExpired, sanitizeRedirectTarget } from './lib/redirect.ts';
+import { useDocumentMeta } from './hooks/useDocumentMeta.ts';
+import { Navbar } from './components/layout/Navbar.tsx';
+import { HeroSection } from './components/hotel/HeroSection.tsx';
+import { AboutSection } from './components/hotel/AboutSection.tsx';
+import { RoomsSection } from './components/hotel/RoomsSection.tsx';
+import { FacilitiesSection } from './components/hotel/FacilitiesSection.tsx';
+import { DiningSection } from './components/hotel/DiningSection.tsx';
+import { GallerySection } from './components/hotel/GallerySection.tsx';
+import { PoliciesAndLocationSection } from './components/hotel/PoliciesAndLocationSection.tsx';
+import { ContactSection } from './components/hotel/ContactSection.tsx';
+import { Footer } from './components/layout/Footer.tsx';
+import { CookieNotice } from './components/common/CookieNotice.tsx';
+import { GuestAuthModal } from './components/auth/GuestAuthModal.tsx';
+import { ProtectedRoute } from './components/auth/ProtectedRoute.tsx';
+import { AdminProtectedRoute } from './components/auth/AdminProtectedRoute.tsx';
+
+const AiAssistantDrawer = lazy(() =>
+  import('./components/assistant/AiAssistantDrawer.tsx').then((m) => ({ default: m.AiAssistantDrawer }))
+);
+const GuestDashboard = lazy(() =>
+  import('./components/guest/GuestDashboard.tsx').then((m) => ({ default: m.GuestDashboard }))
+);
+const AdminLoginPage = lazy(() =>
+  import('./components/auth/AdminLoginPage.tsx').then((m) => ({ default: m.AdminLoginPage }))
+);
+const AdminDashboard = lazy(() =>
+  import('./components/admin/AdminDashboard.tsx').then((m) => ({ default: m.AdminDashboard }))
+);
+const PrivacyPolicyPage = lazy(() =>
+  import('./components/hotel/LegalPages.tsx').then((m) => ({ default: m.PrivacyPolicyPage }))
+);
+const TermsPage = lazy(() =>
+  import('./components/hotel/LegalPages.tsx').then((m) => ({ default: m.TermsPage }))
+);
+const InquiryPolicyPage = lazy(() =>
+  import('./components/hotel/LegalPages.tsx').then((m) => ({ default: m.InquiryPolicyPage }))
+);
+const NotFoundPage = lazy(() =>
+  import('./components/hotel/LegalPages.tsx').then((m) => ({ default: m.NotFoundPage }))
+);
 
 const SECTION_IDS = [
   'home',
@@ -42,7 +66,14 @@ const SECTION_IDS = [
 ];
 
 function HotelLandingPage() {
-  const { isRecoveryMode } = useAuth();
+  useDocumentMeta({
+    title: 'The Grandora Hotel — Luxury • Comfort • Hospitality',
+    description:
+      'The Grandora Hotel near NIST in Brahmapur (Berhampur), Odisha. Explore rooms, dining, facilities, policies, and our RAG-powered AI hotel assistant.',
+    canonicalPath: '/',
+  });
+  const { isRecoveryMode, authLinkError, authLinkNotice } = useAuth();
+  const navigate = useNavigate();
   const [hotelData, setHotelData] = useState<HotelKnowledgePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -58,8 +89,14 @@ function HotelLandingPage() {
     if (isRecoveryMode) {
       setAuthModalView('update-password');
       setAuthModalOpen(true);
+    } else if (authLinkError) {
+      setAuthModalView('forgot-password');
+      setAuthModalOpen(true);
+    } else if (authLinkNotice) {
+      setAuthModalView('signin');
+      setAuthModalOpen(true);
     }
-  }, [isRecoveryMode]);
+  }, [isRecoveryMode, authLinkError, authLinkNotice]);
 
   const handleOpenAuth = (view: AuthView = 'signin', returnDest: string | null = null) => {
     setAuthModalView(view);
@@ -89,6 +126,15 @@ function HotelLandingPage() {
     void fetchHotelData();
   }, []);
 
+  useEffect(() => {
+    if (!loading && hotelData && isSafeSectionHash(window.location.hash)) {
+      const target = document.getElementById(window.location.hash.slice(1));
+      if (target) {
+        setTimeout(() => target.scrollIntoView({ behavior: 'smooth' }), 80);
+      }
+    }
+  }, [loading, hotelData]);
+
   // Active section scroll spy
   useEffect(() => {
     const handleScroll = () => {
@@ -109,12 +155,16 @@ function HotelLandingPage() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const scrollToSection = (hash: string) => {
-    const id = hash.replace('#', '');
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+  const scrollToSection = (destination: string) => {
+    const safeDestination = sanitizeRedirectTarget(destination, '#home', true);
+    if (safeDestination.startsWith('#')) {
+      const el = document.getElementById(safeDestination.slice(1));
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+      return;
     }
+    navigate(safeDestination);
   };
 
   const handleInquireRoom = (roomId: string) => {
@@ -174,7 +224,7 @@ function HotelLandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-[#1B1F27]">
+    <div className="min-h-screen bg-white text-[#1B1F27] overflow-x-clip">
       <Navbar
         activeSection={activeSection}
         onOpenAi={handleOpenAi}
@@ -188,7 +238,7 @@ function HotelLandingPage() {
           onOpenAi={() => handleOpenAi()}
         />
 
-        <AboutSection overview={hotelData.overview} onOpenAi={handleOpenAi} />
+        <AboutSection overview={hotelData.overview} />
 
         <RoomsSection
           rooms={hotelData.rooms}
@@ -246,11 +296,110 @@ function HotelLandingPage() {
         </button>
       )}
 
-      <AiAssistantDrawer
-        isOpen={aiOpen}
-        onClose={() => setAiOpen(false)}
-        queuedPrompt={queuedPrompt}
-        onConsumeQueuedPrompt={() => setQueuedPrompt(null)}
+      <Suspense fallback={null}>
+        <AiAssistantDrawer
+          isOpen={aiOpen}
+          onClose={() => setAiOpen(false)}
+          queuedPrompt={queuedPrompt}
+          onConsumeQueuedPrompt={() => setQueuedPrompt(null)}
+        />
+      </Suspense>
+
+      <CookieNotice />
+    </div>
+  );
+}
+
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-screen bg-white flex items-center justify-center p-6">
+      <div className="flex items-center gap-2 text-[#1F3A5F] text-sm font-medium">
+        <Loader2 className="w-5 h-5 text-[#B08D57] animate-spin" />
+        <span>Loading page...</span>
+      </div>
+    </div>
+  );
+}
+
+function GuestAuthRoute({ initialView }: { initialView: 'signin' | 'signup' }) {
+  const { user, session, loading, isRecoveryMode, isAdmin } = useAuth();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const defaultDest = isAdmin ? '/admin' : '/dashboard';
+  const safeRedirect = sanitizeRedirectTarget(searchParams.get('redirect'), defaultDest, false);
+  const sessionExpiredReason = searchParams.get('reason') === 'session_expired';
+
+  if (loading) {
+    return <RouteLoadingFallback />;
+  }
+
+  if (session && user && !isSessionExpired(session) && !isRecoveryMode) {
+    return <Navigate to={safeRedirect} replace />;
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F3F5F8] flex items-center justify-center p-4">
+      <GuestAuthModal
+        isOpen={true}
+        isRouteModal={true}
+        onClose={() => navigate('/', { replace: true })}
+        initialView={initialView}
+        returnDestination={safeRedirect}
+        sessionNotice={
+          sessionExpiredReason
+            ? 'Your previous session has expired or is no longer valid. Please sign in again to continue.'
+            : null
+        }
+        onNavigateDestination={(dest) => {
+          const target = sanitizeRedirectTarget(dest, defaultDest, true);
+          navigate(target, { replace: true });
+        }}
+      />
+    </div>
+  );
+}
+
+function AuthCallbackRoute({ mode }: { mode: 'callback' | 'reset' }) {
+  const { user, session, loading, isRecoveryMode, isAdmin, authLinkError } = useAuth();
+  const navigate = useNavigate();
+
+  if (loading) {
+    return <RouteLoadingFallback />;
+  }
+
+  if (session && user && !isSessionExpired(session) && !isRecoveryMode && mode === 'callback') {
+    return <Navigate to={isAdmin ? '/admin' : '/dashboard'} replace />;
+  }
+
+  const initialView = isRecoveryMode
+    ? 'update-password'
+    : mode === 'reset'
+      ? session && user
+        ? 'update-password'
+        : 'forgot-password'
+      : authLinkError
+        ? 'forgot-password'
+        : 'signin';
+
+  const fallbackResetNotice =
+    mode === 'reset' && !authLinkError && !isRecoveryMode && (!session || !user)
+      ? 'This password reset link is missing or has expired. Enter your email below to request a new link.'
+      : null;
+
+  return (
+    <div className="min-h-screen bg-[#F3F5F8] flex items-center justify-center p-4">
+      <GuestAuthModal
+        isOpen={true}
+        isRouteModal={true}
+        onClose={() => navigate('/', { replace: true })}
+        initialView={initialView}
+        returnDestination={isAdmin ? '/admin' : '/dashboard'}
+        sessionNotice={fallbackResetNotice}
+        onNavigateDestination={(dest) => {
+          const target = sanitizeRedirectTarget(dest, isAdmin ? '/admin' : '/dashboard', true);
+          navigate(target, { replace: true });
+        }}
       />
     </div>
   );
@@ -258,51 +407,66 @@ function HotelLandingPage() {
 
 export default function App() {
   return (
-    <Routes>
-      {/* Public Hotel Landing Page */}
-      <Route path="/" element={<HotelLandingPage />} />
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <Routes>
+        {/* Public Hotel Landing Page */}
+        <Route path="/" element={<HotelLandingPage />} />
 
-      {/* Dedicated Hotel Administration Login */}
-      <Route path="/admin/login" element={<AdminLoginPage />} />
+        {/* Dedicated Guest Authentication & Callback Routes (reusing GuestAuthModal) */}
+        <Route path="/login" element={<GuestAuthRoute initialView="signin" />} />
+        <Route path="/register" element={<GuestAuthRoute initialView="signup" />} />
+        <Route path="/auth/callback" element={<AuthCallbackRoute mode="callback" />} />
+        <Route path="/auth/confirm" element={<AuthCallbackRoute mode="callback" />} />
+        <Route path="/reset-password" element={<AuthCallbackRoute mode="reset" />} />
 
-      {/* Protected Hotel Management Dashboard (Admin Role Only) */}
-      <Route
-        path="/admin"
-        element={
-          <AdminProtectedRoute>
-            <AdminDashboard />
-          </AdminProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin/dashboard"
-        element={
-          <AdminProtectedRoute>
-            <AdminDashboard />
-          </AdminProtectedRoute>
-        }
-      />
+        {/* Draft Policy & Informational Pages */}
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/inquiry-policy" element={<InquiryPolicyPage />} />
 
-      {/* Protected Guest Dashboard (Authenticated Guest or Admin) */}
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <GuestDashboard />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/guest/dashboard"
-        element={
-          <ProtectedRoute>
-            <GuestDashboard />
-          </ProtectedRoute>
-        }
-      />
+        {/* Dedicated Hotel Administration Login */}
+        <Route path="/admin/login" element={<AdminLoginPage />} />
 
-      {/* Fallback to Home */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        {/* Protected Hotel Management Dashboard (Admin Role Only) */}
+        <Route
+          path="/admin"
+          element={
+            <AdminProtectedRoute>
+              <AdminDashboard />
+            </AdminProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/dashboard"
+          element={
+            <AdminProtectedRoute>
+              <AdminDashboard />
+            </AdminProtectedRoute>
+          }
+        />
+
+        {/* Protected Guest Dashboard (Authenticated Guest or Admin) */}
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <GuestDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/guest/dashboard"
+          element={
+            <ProtectedRoute>
+              <GuestDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Custom 404 Not Found Page */}
+        <Route path="/404" element={<NotFoundPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
   );
 }

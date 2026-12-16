@@ -1,9 +1,8 @@
 # Byte-compiled / optimized / DLL files
 __pycache__/
+**/__pycache__/
 *.py[cod]
 *$py.class
-
-# C extensions
 *.so
 
 # Distribution / packaging
@@ -31,24 +30,44 @@ venv/
 ENV/
 env/
 
-# Environment Variables
+# Environment Variables (preserve .env.example)
 .env
+.env.*
 !.env.example
 
-# IDE & Editor files
+# IDE, OS & Temporary files
 .vscode/
 .idea/
 *.swp
 *.swo
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
 
-# Vector store and runtime artifacts
+# Private Databases, Backups & Vector Store Runtime Artifacts
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.bak
+*.bak.*
+*.pre_restore*
+data/
+data/*.db*
+data/backups/
 vector_store/*.npy
 vector_store/*.json
+vector_store/*.db*
+vector_store/*.bak*
 knowledge_base/processed/*
 !knowledge_base/processed/.gitkeep
 
-# Testing and coverage
+# Testing, Lint & Coverage Caches
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
 htmlcov/
 

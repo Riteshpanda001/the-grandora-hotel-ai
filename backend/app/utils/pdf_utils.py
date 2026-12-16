@@ -71,13 +71,18 @@ def extract_pdf_metadata(pdf_path: Union[str, Path]) -> Dict[str, Any]:
 
 
 def normalize_text(text: str) -> str:
-    """Normalizes whitespace, fixes line wraps and special unicode characters."""
+    """Normalizes whitespace, fixes PDF font symbol artifacts, line wraps, and quotes."""
     if not text:
         return ""
+    import re
     # Replace non-breaking spaces and exotic quotes
     text = text.replace("\u00a0", " ").replace("\u2019", "'").replace("\u2018", "'")
     text = text.replace("\u201c", '"').replace("\u201d", '"').replace("\r\n", "\n").replace("\r", "\n")
-    
+    # Repair ReportLab Helvetica missing Rupee glyph artifact (■3,000 -> INR 3,000)
+    text = re.sub(r"\u25a0\s*(\d)", r"INR \1", text)
+    # Collapse horizontal multi-spaces/tabs
+    text = re.sub(r"[ \t]+", " ", text)
+
     # Strip trailing whitespace on lines
     lines = [line.strip() for line in text.split("\n")]
     # Remove consecutive empty lines

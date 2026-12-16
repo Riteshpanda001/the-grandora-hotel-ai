@@ -46,10 +46,19 @@ export interface AuthContextType {
   configError: string | null;
   isRecoveryMode: boolean;
   setIsRecoveryMode: (mode: boolean) => void;
+  authLinkError?: string | null;
+  clearAuthLinkError?: () => void;
+  authLinkNotice?: string | null;
+  clearAuthLinkNotice?: () => void;
+  sessionExpired?: boolean;
+  expireSession?: () => Promise<void>;
+  refreshSession?: () => Promise<AuthActionResult<{ user: User | null; session: Session | null }>>;
   signUp: (credentials: SignUpCredentials) => Promise<AuthActionResult<{ user: User | null; session: Session | null }>>;
   signIn: (credentials: SignInCredentials) => Promise<AuthActionResult<{ user: User | null; session: Session | null }>>;
   signOut: () => Promise<AuthActionResult>;
+  resendVerification?: (email: string) => Promise<AuthActionResult>;
   resetPassword: (params: ResetPasswordParams | string) => Promise<AuthActionResult>;
   updatePassword: (newPassword: string) => Promise<AuthActionResult>;
+  updateEmail?: (newEmail: string) => Promise<AuthActionResult<{ user: User | null }>>;
   updateProfile: (params: UpdateProfileParams) => Promise<AuthActionResult<{ user: User | null }>>;
 }

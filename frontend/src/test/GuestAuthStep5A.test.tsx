@@ -126,6 +126,7 @@ describe('Step 5A GuestAuthModal security, lifecycle, and callback flows', () =>
     mockSupabaseAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
     mockSupabaseAuth.refreshSession.mockResolvedValue({ data: { session: null }, error: null });
     mockSupabaseAuth.signOut.mockResolvedValue({ error: null });
+    mockSupabaseAuth.updateUser.mockReset();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes('/api/inquiries/my')) {
@@ -265,7 +266,7 @@ describe('Step 5A GuestAuthModal security, lifecycle, and callback flows', () =>
     expect(await screen.findByText(/fresh verification link has been sent/i)).toBeInTheDocument();
   });
 
-  it('allows authenticated guests to open Change Password inside Guest Portal and on GuestDashboard', async () => {
+  it('requires current password in authenticated Change Password (Portal & GuestDashboard) and verifies validation, visibility, clearing, and error states', async () => {
     const activeSession = makeSession(3600);
     mockSupabaseAuth.getSession.mockResolvedValue({ data: { session: activeSession }, error: null });
     mockSupabaseAuth.updateUser.mockResolvedValue({ data: { user: activeSession.user }, error: null });
@@ -282,25 +283,105 @@ describe('Step 5A GuestAuthModal security, lifecycle, and callback flows', () =>
     fireEvent.click(changePwdBtn);
 
     expect(await screen.findByRole('heading', { name: /Change Password/i })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/^New Password \(min\. 8 characters\)/i), {
-      target: { value: 'UpdatedPass123!' },
+
+    const currPwdInput = screen.getByLabelText(/^Current Password \*/i) as HTMLInputElement;
+    const newPwdInput = screen.getByLabelText(/^New Password \(min\. 8 characters\)/i) as HTMLInputElement;
+    const confirmPwdInput = screen.getByLabelText(/Confirm New Password \*/i) as HTMLInputElement;
+
+    // Independent visibility toggles start hidden
+    expect(currPwdInput.type).toBe('password');
+    expect(newPwdInput.type).toBe('password');
+    expect(confirmPwdInput.type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: /Show current password/i }));
+    expect(currPwdInput.type).toBe('text');
+    expect(newPwdInput.type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: /Hide current password/i }));
+    expect(currPwdInput.type).toBe('password');
+
+    // 1. Missing current password blocked client-side
+    fireEvent.change(newPwdInput, { target: { value: 'UpdatedPass123!' } });
+    fireEvent.change(confirmPwdInput, { target: { value: 'UpdatedPass123!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Update Account Password/i }));
+    expect(await screen.findByText(/Please enter your current password/i)).toBeInTheDocument();
+    expect(mockSupabaseAuth.updateUser).not.toHaveBeenCalled();
+
+    // 2. Weak password blocked
+    fireEvent.change(currPwdInput, { target: { value: 'OldPass123!' } });
+    fireEvent.change(newPwdInput, { target: { value: 'weak' } });
+    fireEvent.change(confirmPwdInput, { target: { value: 'weak' } });
+    fireEvent.click(screen.getByRole('button', { name: /Update Account Password/i }));
+    expect(await screen.findByText(/at least 8 characters long/i)).toBeInTheDocument();
+    expect(mockSupabaseAuth.updateUser).not.toHaveBeenCalled();
+
+    // 3. Same current and new password rejected
+    fireEvent.change(newPwdInput, { target: { value: 'OldPass123!' } });
+    fireEvent.change(confirmPwdInput, { target: { value: 'OldPass123!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Update Account Password/i }));
+    expect(await screen.findByText(/New password must be different from your current password/i)).toBeInTheDocument();
+    expect(mockSupabaseAuth.updateUser).not.toHaveBeenCalled();
+
+    // 4. Mismatch rejected
+    fireEvent.change(newPwdInput, { target: { value: 'UpdatedPass123!' } });
+    fireEvent.change(confirmPwdInput, { target: { value: 'DifferentPass123!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Update Account Password/i }));
+    expect(await screen.findByText(/Passwords do not match/i)).toBeInTheDocument();
+    expect(mockSupabaseAuth.updateUser).not.toHaveBeenCalled();
+
+    // 5. Incorrect current password error from Supabase handled cleanly
+    mockSupabaseAuth.updateUser.mockResolvedValueOnce({
+      data: { user: null },
+      error: { message: 'Current password is incorrect' },
     });
-    fireEvent.change(screen.getByLabelText(/Confirm New Password/i), {
-      target: { value: 'UpdatedPass123!' },
-    });
+    fireEvent.change(confirmPwdInput, { target: { value: 'UpdatedPass123!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Update Account Password/i }));
+    expect(await screen.findByText(/Your current password is incorrect/i)).toBeInTheDocument();
+
+    // 6. Correct current password succeeds, passes current_password, and clears all fields
+    mockSupabaseAuth.updateUser.mockResolvedValueOnce({ data: { user: activeSession.user }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /^Show password$/i }));
     fireEvent.click(screen.getByRole('button', { name: /Update Account Password/i }));
 
     expect(await screen.findByText(/password has been updated successfully/i)).toBeInTheDocument();
-    expect(mockSupabaseAuth.updateUser).toHaveBeenCalledWith({ password: 'UpdatedPass123!' });
+    expect(mockSupabaseAuth.updateUser).toHaveBeenLastCalledWith({
+      current_password: 'OldPass123!',
+      password: 'UpdatedPass123!',
+    });
+    expect(currPwdInput.value).toBe('');
+    expect(newPwdInput.value).toBe('');
+    expect(confirmPwdInput.value).toBe('');
+    expect(newPwdInput.type).toBe('password');
     unmount();
 
-    // Verify GuestDashboard Change Password section enforces whitespace/length & visibility toggle
+    // 7. Verify GuestDashboard Change Password requires current password, toggles visibility, and clears after update
+    mockSupabaseAuth.updateUser.mockResolvedValueOnce({ data: { user: activeSession.user }, error: null });
     renderAppAt(['/dashboard']);
     expect(await screen.findByText(/Welcome, Meera Nair/i)).toBeInTheDocument();
+    const dashCurrPwd = screen.getByLabelText(/^Current Password$/i) as HTMLInputElement;
     const dashNewPwd = screen.getByLabelText(/^New Password$/i) as HTMLInputElement;
+    const dashConfirmPwd = screen.getByLabelText(/^Confirm New Password$/i) as HTMLInputElement;
+
+    expect(dashCurrPwd.type).toBe('password');
     expect(dashNewPwd.type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: /Show current password/i }));
+    expect(dashCurrPwd.type).toBe('text');
     fireEvent.click(screen.getByRole('button', { name: /Show new password/i }));
     expect(dashNewPwd.type).toBe('text');
+
+    fireEvent.change(dashCurrPwd, { target: { value: 'OldPass123!' } });
+    fireEvent.change(dashNewPwd, { target: { value: 'DashUpdated99!' } });
+    fireEvent.change(dashConfirmPwd, { target: { value: 'DashUpdated99!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Set New Password/i }));
+
+    expect(await screen.findByText(/Your password was updated successfully/i)).toBeInTheDocument();
+    expect(mockSupabaseAuth.updateUser).toHaveBeenLastCalledWith({
+      current_password: 'OldPass123!',
+      password: 'DashUpdated99!',
+    });
+    expect(dashCurrPwd.value).toBe('');
+    expect(dashNewPwd.value).toBe('');
+    expect(dashConfirmPwd.value).toBe('');
+    expect(dashCurrPwd.type).toBe('password');
+    expect(dashNewPwd.type).toBe('password');
   });
 
   it('handles /auth/callback PKCE exchange and redirects admin users to /admin cleanly', async () => {
@@ -457,5 +538,101 @@ describe('Step 5A GuestAuthModal security, lifecycle, and callback flows', () =>
     await waitFor(() => {
       expect(mockSupabaseAuth.updateUser).toHaveBeenCalledWith({ password: 'InvitePass123!' });
     });
+  });
+
+  it('completes password recovery without requiring current password and clears stale reset-link warnings after update or sign-out', async () => {
+    window.history.replaceState(null, '', '/reset-password?token_hash=valid-recovery-hash&type=recovery');
+    const recoverySession = makeSession(3600);
+    mockSupabaseAuth.verifyOtp.mockResolvedValueOnce({
+      data: { session: recoverySession, user: recoverySession.user },
+      error: null,
+    });
+    mockSupabaseAuth.getSession.mockResolvedValue({ data: { session: recoverySession }, error: null });
+    mockSupabaseAuth.updateUser.mockResolvedValueOnce({ data: { user: recoverySession.user }, error: null });
+    mockSupabaseAuth.signOut.mockImplementationOnce(async () => {
+      for (const cb of mockAuthCallbacks) {
+        cb('SIGNED_OUT', null);
+      }
+      return { error: null };
+    });
+
+    renderAppAt(['/reset-password']);
+
+    expect(await screen.findByRole('heading', { name: /Set New Password/i })).toBeInTheDocument();
+    // Current Password field must NOT be shown in recovery workflow
+    expect(screen.queryByLabelText(/Current Password/i)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^New Password \(min\. 8 characters\)/i), {
+      target: { value: 'RecoveredPass123!' },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirm New Password/i), {
+      target: { value: 'RecoveredPass123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Set New Password/i }));
+
+    expect(
+      await screen.findByText(/Your password has been successfully updated! You are now logged in/i)
+    ).toBeInTheDocument();
+    expect(mockSupabaseAuth.updateUser).toHaveBeenCalledWith({ password: 'RecoveredPass123!' });
+    expect(screen.queryByText(/This password reset link is missing or has expired/i)).not.toBeInTheDocument();
+
+    // Wait for transition to Guest Portal and sign out while still on /reset-password route
+    const signOutBtn = await screen.findByRole('button', { name: /Sign Out/i }, { timeout: 2500 });
+    fireEvent.click(signOutBtn);
+
+    expect(await screen.findByRole('heading', { name: /Guest Sign In/i })).toBeInTheDocument();
+    expect(screen.queryByText(/This password reset link is missing or has expired/i)).not.toBeInTheDocument();
+  });
+
+  it('handles expired authentication session and clears password fields on modal close during Change Password', async () => {
+    const activeSession = makeSession(3600);
+    mockSupabaseAuth.getSession.mockResolvedValue({ data: { session: activeSession }, error: null });
+    mockSupabaseAuth.updateUser.mockResolvedValueOnce({
+      data: { user: null },
+      error: { message: 'JWT expired' },
+    });
+    mockSupabaseAuth.signOut.mockResolvedValueOnce({ error: null });
+
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <MemoryRouter>
+        <AuthProvider>
+          <GuestAuthModal isOpen={true} onClose={onClose} initialView="portal" />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Change Password/i }));
+    const currPwd = await screen.findByLabelText(/^Current Password \*/i);
+    fireEvent.change(currPwd, { target: { value: 'OldPass123!' } });
+    fireEvent.change(screen.getByLabelText(/^New Password \(min\. 8 characters\)/i), {
+      target: { value: 'UpdatedPass123!' },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirm New Password \*/i), {
+      target: { value: 'UpdatedPass123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Update Account Password/i }));
+
+    expect(
+      await screen.findByText(/Your session has expired or is no longer valid/i)
+    ).toBeInTheDocument();
+
+    // Closing modal clears all sensitive inputs safely
+    rerender(
+      <MemoryRouter>
+        <AuthProvider>
+          <GuestAuthModal isOpen={false} onClose={onClose} initialView="portal" />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    rerender(
+      <MemoryRouter>
+        <AuthProvider>
+          <GuestAuthModal isOpen={true} onClose={onClose} initialView="portal" />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    expect(screen.queryByDisplayValue('OldPass123!')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('UpdatedPass123!')).not.toBeInTheDocument();
   });
 });

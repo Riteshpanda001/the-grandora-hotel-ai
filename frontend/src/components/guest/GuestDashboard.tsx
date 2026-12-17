@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback, useMemo, useRef, type FormEvent } fro
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.tsx';
 import {
-  validateGuestPassword,
+  validatePasswordChangeInputs,
+  formatPasswordUpdateError,
+  isPasswordUpdateSessionError,
   SUPABASE_MAX_PASSWORD_LENGTH,
   SUPABASE_MIN_PASSWORD_LENGTH,
 } from '../../lib/redirect.ts';
@@ -128,8 +130,10 @@ export function GuestDashboard() {
   const [profileMessage, setProfileMessage] = useState<{ text: string; isError?: boolean } | null>(null);
 
   // Security / Password & Email Update state
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
@@ -206,8 +210,10 @@ export function GuestDashboard() {
       setPasswordMessage(null);
       setEmailChangeMessage(null);
       setNewEmailInput('');
+      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setShowCurrentPassword(false);
       setShowNewPassword(false);
       setShowConfirmPassword(false);
       setSelectedInquiry(null);
@@ -558,34 +564,52 @@ export function GuestDashboard() {
     }
   };
 
-  // Handle Password Update
+  // Handle Password Update (requires current password for authenticated account security)
   const handlePasswordSave = async (e: FormEvent) => {
     e.preventDefault();
     if (passwordSavingRef.current) return;
     setPasswordMessage(null);
 
-    const pwdError = validateGuestPassword(newPassword);
-    if (pwdError) {
-      setPasswordMessage({ text: pwdError, isError: true });
+    if (!session && !user) {
+      setPasswordMessage({
+        text: 'Your session has expired. Please sign in again before changing your password.',
+        isError: true,
+      });
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setPasswordMessage({ text: 'Passwords do not match.', isError: true });
+
+    const validationErr = validatePasswordChangeInputs({
+      currentPassword,
+      newPassword,
+      confirmPassword,
+      requireCurrentPassword: true,
+    });
+    if (validationErr) {
+      setPasswordMessage({ text: validationErr, isError: true });
       return;
     }
 
     passwordSavingRef.current = true;
     setPasswordSaving(true);
     try {
-      const { error } = await updatePassword(newPassword);
+      const { error } = await updatePassword({ currentPassword, newPassword });
       if (!isMountedRef.current) return;
 
       if (error) {
-        setPasswordMessage({ text: error.message || 'Failed to update password.', isError: true });
+        if (isPasswordUpdateSessionError(error)) {
+          await expireSession?.();
+          if (!isMountedRef.current) return;
+        }
+        setPasswordMessage({
+          text: formatPasswordUpdateError(error, false),
+          isError: true,
+        });
       } else {
         setPasswordMessage({ text: 'Your password was updated successfully.' });
+        setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
+        setShowCurrentPassword(false);
         setShowNewPassword(false);
         setShowConfirmPassword(false);
       }
@@ -1036,6 +1060,33 @@ export function GuestDashboard() {
                 )}
 
                 <form onSubmit={handlePasswordSave} noValidate className="space-y-4 text-xs">
+                  <div>
+                    <label htmlFor="dashboard-current-password" className="block text-gray-700 font-semibold mb-1">
+                      Current Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="dashboard-current-password"
+                        type={showCurrentPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        required
+                        placeholder="Enter current password"
+                        className="w-full px-3 pr-9 py-2 rounded-lg border border-gray-300 text-xs focus:outline-none focus:border-[#B08D57]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPassword((prev) => !prev)}
+                        aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                        aria-pressed={showCurrentPassword}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                      >
+                        {showCurrentPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+
                   <div>
                     <label htmlFor="dashboard-new-password" className="block text-gray-700 font-semibold mb-1">
                       New Password

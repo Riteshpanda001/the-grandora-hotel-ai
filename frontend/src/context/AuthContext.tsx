@@ -25,6 +25,7 @@ import type {
   SignInCredentials,
   ResetPasswordParams,
   UpdateProfileParams,
+  UpdatePasswordParams,
   AuthActionResult,
 } from '../types/auth.ts';
 
@@ -577,9 +578,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
     []
   );
 
-  // Reusable Password Update (for recovery completion)
+  // Reusable Password Update (supports both recovery mode and authenticated current-password verification)
   const updatePassword = useCallback(
-    async (newPassword: string): Promise<AuthActionResult> => {
+    async (params: UpdatePasswordParams | string): Promise<AuthActionResult> => {
       if (!isSupabaseConfigured) {
         return {
           error: new Error(
@@ -588,23 +589,57 @@ export function AuthProvider({ children }: AuthProviderProps) {
         };
       }
 
+      const newPassword = typeof params === 'string' ? params : params.newPassword;
+      const currentPassword = typeof params === 'string' ? undefined : params.currentPassword;
+      const expectsCurrentPassword = !isRecoveryMode && typeof params !== 'string' && currentPassword !== undefined;
+
+      if (expectsCurrentPassword && (!currentPassword || !currentPassword.trim())) {
+        return {
+          error: new Error('Please enter your current password.'),
+        };
+      }
+
+      if (!session && !user) {
+        return {
+          error: new Error(
+            isRecoveryMode
+              ? 'Your recovery session has expired or is no longer valid. Please request a new reset link.'
+              : 'Your authentication session has expired. Please sign in again.'
+          ),
+        };
+      }
+
       try {
-        const { error } = await supabase.auth.updateUser({
+        const attributes: { password: string; current_password?: string } = {
           password: newPassword,
-        });
+        };
+        if (!isRecoveryMode && currentPassword !== undefined) {
+          attributes.current_password = currentPassword;
+        }
+
+        const { error } = await supabase.auth.updateUser(attributes);
 
         if (error) {
           return { error };
         }
 
         setIsRecoveryMode(false);
+        setAuthLinkError(null);
         setAuthLinkNotice(null);
-        // Clean URL hash if present
-        if (
-          typeof window !== 'undefined' &&
-          (window.location.hash.includes('type=recovery') || window.location.hash.includes('type=invite'))
-        ) {
-          window.history.replaceState(null, '', window.location.pathname);
+        // Clean any remaining auth search or hash fragments cleanly
+        if (typeof window !== 'undefined' && window.history?.replaceState) {
+          const searchLower = window.location.search.toLowerCase();
+          const hashLower = window.location.hash.toLowerCase();
+          if (
+            hashLower.includes('type=recovery') ||
+            hashLower.includes('type=invite') ||
+            hashLower.includes('access_token=') ||
+            searchLower.includes('code=') ||
+            searchLower.includes('token_hash=') ||
+            searchLower.includes('type=recovery')
+          ) {
+            window.history.replaceState(null, '', window.location.pathname || '/');
+          }
         }
 
         return { error: null };
@@ -617,7 +652,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         };
       }
     },
-    []
+    [isRecoveryMode, session, user]
   );
 
   // Refresh active Supabase session so newly promoted/demoted app_metadata claims take effect

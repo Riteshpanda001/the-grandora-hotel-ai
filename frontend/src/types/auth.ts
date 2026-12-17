@@ -31,6 +31,11 @@ export interface UpdateProfileParams {
   phone?: string;
 }
 
+export interface UpdatePasswordParams {
+  newPassword: string;
+  currentPassword?: string;
+}
+
 export interface AuthActionResult<T = void> {
   data?: T;
   error: AuthError | Error | null;
@@ -58,7 +63,7 @@ export interface AuthContextType {
   signOut: () => Promise<AuthActionResult>;
   resendVerification?: (email: string) => Promise<AuthActionResult>;
   resetPassword: (params: ResetPasswordParams | string) => Promise<AuthActionResult>;
-  updatePassword: (newPassword: string) => Promise<AuthActionResult>;
+  updatePassword: (params: UpdatePasswordParams | string) => Promise<AuthActionResult>;
   updateEmail?: (newEmail: string) => Promise<AuthActionResult<{ user: User | null }>>;
   updateProfile: (params: UpdateProfileParams) => Promise<AuthActionResult<{ user: User | null }>>;
 }

@@ -361,8 +361,15 @@ function GuestAuthRoute({ initialView }: { initialView: 'signin' | 'signup' }) {
 }
 
 function AuthCallbackRoute({ mode }: { mode: 'callback' | 'reset' }) {
-  const { user, session, loading, isRecoveryMode, isAdmin, authLinkError } = useAuth();
+  const { user, session, loading, isRecoveryMode, isAdmin, authLinkError, clearAuthLinkError, clearAuthLinkNotice } = useAuth();
   const navigate = useNavigate();
+  const [hadRecoverySession, setHadRecoverySession] = useState(false);
+
+  useEffect(() => {
+    if (mode === 'reset' && (isRecoveryMode || (session && user))) {
+      setHadRecoverySession(true);
+    }
+  }, [mode, isRecoveryMode, session, user]);
 
   if (loading) {
     return <RouteLoadingFallback />;
@@ -377,13 +384,15 @@ function AuthCallbackRoute({ mode }: { mode: 'callback' | 'reset' }) {
     : mode === 'reset'
       ? session && user
         ? 'update-password'
-        : 'forgot-password'
+        : hadRecoverySession
+          ? 'signin'
+          : 'forgot-password'
       : authLinkError
         ? 'forgot-password'
         : 'signin';
 
   const fallbackResetNotice =
-    mode === 'reset' && !authLinkError && !isRecoveryMode && (!session || !user)
+    mode === 'reset' && !hadRecoverySession && !authLinkError && !isRecoveryMode && (!session || !user)
       ? 'This password reset link is missing or has expired. Enter your email below to request a new link.'
       : null;
 
@@ -392,7 +401,11 @@ function AuthCallbackRoute({ mode }: { mode: 'callback' | 'reset' }) {
       <GuestAuthModal
         isOpen={true}
         isRouteModal={true}
-        onClose={() => navigate('/', { replace: true })}
+        onClose={() => {
+          clearAuthLinkError?.();
+          clearAuthLinkNotice?.();
+          navigate('/', { replace: true });
+        }}
         initialView={initialView}
         returnDestination={isAdmin ? '/admin' : '/dashboard'}
         sessionNotice={fallbackResetNotice}

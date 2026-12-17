@@ -23,6 +23,9 @@ import { useAuth } from '../../context/AuthContext.tsx';
 import {
   sanitizeRedirectTarget,
   validateGuestPassword,
+  validatePasswordChangeInputs,
+  formatPasswordUpdateError,
+  isPasswordUpdateSessionError,
   SUPABASE_MIN_PASSWORD_LENGTH,
   SUPABASE_MAX_PASSWORD_LENGTH,
 } from '../../lib/redirect.ts';
@@ -62,6 +65,7 @@ export function GuestAuthModal({
     clearAuthLinkError,
     authLinkNotice,
     clearAuthLinkNotice,
+    expireSession,
     signIn,
     signUp,
     signOut,
@@ -79,8 +83,10 @@ export function GuestAuthModal({
   // Form Fields
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -96,6 +102,8 @@ export function GuestAuthModal({
   const submittingRef = useRef(false);
   const portalTimerRef = useRef<number | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
+  const prevInitialViewRef = useRef<AuthView>(initialView);
 
   const clearPortalTimer = useCallback(() => {
     if (portalTimerRef.current !== null) {
@@ -105,8 +113,10 @@ export function GuestAuthModal({
   }, []);
 
   const clearSensitiveFields = useCallback(() => {
+    setCurrentPassword('');
     setPassword('');
     setConfirmPassword('');
+    setShowCurrentPassword(false);
     setShowPassword(false);
     setShowConfirmPassword(false);
   }, []);
@@ -170,9 +180,22 @@ export function GuestAuthModal({
     }
   }, [user, isRecoveryMode, view, switchView]);
 
-  // Sync initial view and surface expired/invalid link errors when modal opens
+  // Sync initial view and surface expired/invalid link errors cleanly on open or route view change
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      prevInitialViewRef.current = initialView;
+      return;
+    }
+    const justOpened = !wasOpenRef.current;
+    const initialViewChanged = prevInitialViewRef.current !== initialView;
+    wasOpenRef.current = true;
+    prevInitialViewRef.current = initialView;
+
+    if (!justOpened && !initialViewChanged && !authLinkError) {
+      return;
+    }
+
     setErrorMessage(authLinkError || null);
     setSuccessMessage(null);
     clearSensitiveFields();
@@ -456,18 +479,22 @@ export function GuestAuthModal({
 
     if (!session && !user) {
       setErrorMessage(
-        'Your recovery link has expired or is no longer valid. Please request a new password reset link.'
+        isRecoveryMode
+          ? 'Your recovery link has expired or is no longer valid. Please request a new password reset link.'
+          : 'Your session has expired. Please sign in again before changing your password.'
       );
       return;
     }
 
-    const pwdError = validateGuestPassword(password);
-    if (pwdError) {
-      setErrorMessage(pwdError);
-      return;
-    }
-    if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match.');
+    const isChangeFlow = view === 'update-password' && Boolean(user) && !isRecoveryMode;
+    const validationErr = validatePasswordChangeInputs({
+      currentPassword,
+      newPassword: password,
+      confirmPassword,
+      requireCurrentPassword: isChangeFlow,
+    });
+    if (validationErr) {
+      setErrorMessage(validationErr);
       return;
     }
 
@@ -475,23 +502,26 @@ export function GuestAuthModal({
     setSubmitting(true);
 
     try {
-      const { error } = await updatePassword(password);
+      const { error } = await updatePassword(
+        isChangeFlow
+          ? { currentPassword, newPassword: password }
+          : { newPassword: password }
+      );
       if (!isMountedRef.current) return;
 
       if (error) {
-        const msg = error.message.toLowerCase();
-        if (msg.includes('expired') || msg.includes('session') || msg.includes('invalid')) {
-          setErrorMessage(
-            'Unable to update password because your session or recovery link expired. Please request a new reset link.'
-          );
-        } else {
-          setErrorMessage(error.message || 'Unable to update password. Please try again.');
+        if (!isRecoveryMode && isPasswordUpdateSessionError(error)) {
+          await expireSession?.();
+          if (!isMountedRef.current) return;
         }
+        setErrorMessage(formatPasswordUpdateError(error, isRecoveryMode));
         return;
       }
 
       const wasRecovery = isRecoveryMode;
       setIsRecoveryMode(false);
+      clearAuthLinkError?.();
+      clearAuthLinkNotice?.();
       clearSensitiveFields();
       setSuccessMessage(
         wasRecovery
@@ -1067,9 +1097,39 @@ export function GuestAuthModal({
             <form onSubmit={handleUpdatePassword} noValidate className="space-y-4">
               <p className="text-xs text-[#4A5260] leading-relaxed">
                 {isChangePasswordFlow
-                  ? `Update the password for ${user?.email || 'your Grandora Hotel account'}.`
+                  ? `Enter your current password to set a new password for ${user?.email || 'your Grandora Hotel account'}.`
                   : 'Please enter a new password for your Grandora Hotel guest account.'}
               </p>
+
+              {isChangePasswordFlow && (
+                <div>
+                  <label className="block text-xs font-semibold text-[#1F3A5F] mb-1.5" htmlFor="update-current-password">
+                    Current Password *
+                  </label>
+                  <div className="relative">
+                    <Lock aria-hidden="true" className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      id="update-current-password"
+                      type={showCurrentPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Enter current password"
+                      className="w-full pl-9 pr-10 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword((prev) => !prev)}
+                      aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                      aria-pressed={showCurrentPassword}
+                      className="p-1 text-gray-400 hover:text-gray-600 absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                    >
+                      {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-[#1F3A5F] mb-1.5" htmlFor="update-password">
@@ -1158,6 +1218,8 @@ export function GuestAuthModal({
                   <button
                     type="button"
                     onClick={() => {
+                      clearAuthLinkError?.();
+                      clearAuthLinkNotice?.();
                       setIsRecoveryMode(false);
                       switchView('signin');
                     }}

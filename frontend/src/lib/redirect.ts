@@ -154,3 +154,121 @@ export function validateGuestPassword(password: string): string | null {
   }
   return null;
 }
+
+export interface PasswordChangeValidationInput {
+  currentPassword?: string;
+  newPassword: string;
+  confirmPassword: string;
+  requireCurrentPassword: boolean;
+}
+
+/**
+ * Validates password change (with current password required) and password recovery
+ * (without current password) consistently across all authentication surfaces.
+ */
+export function validatePasswordChangeInputs({
+  currentPassword = '',
+  newPassword,
+  confirmPassword,
+  requireCurrentPassword,
+}: PasswordChangeValidationInput): string | null {
+  if (requireCurrentPassword && (!currentPassword || !currentPassword.trim())) {
+    return 'Please enter your current password.';
+  }
+
+  const pwdError = validateGuestPassword(newPassword);
+  if (pwdError) {
+    return pwdError;
+  }
+
+  if (requireCurrentPassword && currentPassword === newPassword) {
+    return 'New password must be different from your current password.';
+  }
+
+  if (newPassword !== confirmPassword) {
+    return 'Passwords do not match.';
+  }
+
+  return null;
+}
+
+export function isPasswordUpdateSessionError(err: unknown): boolean {
+  const errObj = err as { code?: string; message?: string; status?: number } | null;
+  const code = (errObj?.code || '').toLowerCase();
+  const msg = (errObj?.message || '').toLowerCase();
+  // Exclude current-password mismatch errors from session-expiration classification
+  if (
+    code.includes('current_password') ||
+    msg.includes('current password') ||
+    msg.includes('invalid login credentials')
+  ) {
+    return false;
+  }
+  return (
+    code.includes('session') ||
+    code.includes('jwt') ||
+    code.includes('not_authenticated') ||
+    msg.includes('session expired') ||
+    msg.includes('auth session missing') ||
+    msg.includes('jwt expired') ||
+    msg.includes('not authenticated') ||
+    msg.includes('invalid refresh token') ||
+    (msg.includes('expired') && !msg.includes('current password'))
+  );
+}
+
+/**
+ * Maps Supabase updateUser password errors into clear, user-friendly messages
+ * without ever exposing secrets or passwords.
+ */
+export function formatPasswordUpdateError(err: unknown, isRecovery = false): string {
+  const errObj = err as { code?: string; message?: string } | null;
+  const code = (errObj?.code || '').toLowerCase();
+  const msg = (errObj?.message || (err instanceof Error ? err.message : '') || '').trim();
+  const lower = msg.toLowerCase();
+
+  if (
+    code === 'same_password' ||
+    lower.includes('different from the old password') ||
+    lower.includes('same as current')
+  ) {
+    return 'New password must be different from your current password.';
+  }
+
+  if (lower.includes('current password required')) {
+    return 'Please enter your current password to verify this change.';
+  }
+
+  if (
+    code.includes('invalid_credentials') ||
+    code.includes('incorrect_password') ||
+    lower.includes('invalid login credentials') ||
+    lower.includes('wrong password') ||
+    (lower.includes('current password') &&
+      (lower.includes('incorrect') || lower.includes('invalid') || lower.includes('match') || lower.includes('wrong')))
+  ) {
+    return 'Your current password is incorrect. Please check and try again.';
+  }
+
+  if (isPasswordUpdateSessionError(err) || lower.includes('invalid claim') || lower.includes('invalid token')) {
+    return isRecovery
+      ? 'Unable to update password because your recovery link expired or is no longer valid. Please request a new reset link.'
+      : 'Your session has expired or is no longer valid. Please sign in again before changing your password.';
+  }
+
+  if (code === 'weak_password' || lower.includes('weak password')) {
+    return 'Please choose a stronger password meeting all complexity requirements (8+ chars with upper, lower, number, and symbol).';
+  }
+
+  if (
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('network request failed') ||
+    lower.includes('network error') ||
+    lower.includes('timeout')
+  ) {
+    return 'Unable to reach the authentication service. Please check your internet connection and try again.';
+  }
+
+  return msg || 'Unable to update password. Please try again.';
+}

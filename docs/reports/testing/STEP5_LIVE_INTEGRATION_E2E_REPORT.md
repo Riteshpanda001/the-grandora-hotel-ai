@@ -16,7 +16,7 @@
 | Live Browser RAG & Multi-Session AI Flow | **PASSED** | Live Gemini SSE streaming, citations, history reload, and session delete verified in Chromium; multi-turn follow-up defect fixed |
 | Controlled Live Gemini 12-Case Eval | **PASSED** | `8` live grounded/refusal + `1` streaming + `3` deterministic guardrail/non-ASCII checks verified (`12/12` cases, `0` invented facts, prompt injection blocked) |
 | Guest Auth & Dashboards | **CONDITIONAL (Mocked Browser + Live API Verified)** | Protected UI routes, Guest & Admin dashboards, and room/date human formatting verified in Chromium using isolated test session mocks; live Supabase email/password interactive login left for owner manual UAT |
-| Email Templates & `GRD-515657` Check | **PRESERVED / APPROVAL PENDING** | Live DB verified (`GRD-515657` & `GRD-682160` untouched at `Contacted`); automated template tests passed; live SMTP template send awaits owner approval |
+| Email Templates & `<HISTORICAL_INQUIRY_REF>` Check | **PRESERVED / APPROVAL PENDING** | Live DB verified (`<HISTORICAL_INQUIRY_REF>` & `<VERIFIED_TEST_INQUIRY_REF>` untouched at `Contacted`); automated template tests passed; live SMTP template send awaits owner approval |
 | Automated Backend Suite (`pytest`) | **PASSED** | `126 passed` (`8` warnings, `python -m pip check` clean, `compileall` clean) |
 | Automated Frontend Suite (`tsc`, `vitest`, `build`) | **PASSED** | `tsc --noEmit` `0` errors, `13/13` Vitest files (`79/79` tests) passed, production build succeeded |
 | Runtime Database & Vector Store Assets | **PRESERVED** | SQLite schema `v7`, `integrity_check = ok`, `0` FK violations, `45` chunks (`384`D), `7` top-level backup entries (`11` recursive files) |
@@ -93,20 +93,20 @@ Because Step 5 strictly prohibited creating accounts, altering passwords/emails,
 
 ---
 
-## 5. Historical Inquiry Status Investigation (`GRD-515657`) & Remediation Proposal
+## 5. Historical Inquiry Status Investigation (`<HISTORICAL_INQUIRY_REF>`) & Remediation Proposal
 
-Read-only SQLite inspection of `inquiries`, `notification_dispatches`, and `audit_logs` confirmed **no new mutations occurred during Step 5** and reconstructed the exact historical timeline of `GRD-515657`:
+Read-only SQLite inspection of `inquiries`, `notification_dispatches`, and `audit_logs` confirmed **no new mutations occurred during Step 5** and reconstructed the exact historical timeline of `<HISTORICAL_INQUIRY_REF>`:
 
-- `2026-12-10T16:05:07Z`: `INQUIRY_CREATED` (`GRD-515657`, `Private Event`, `executive-suite`).
+- `2026-12-10T16:05:07Z`: `INQUIRY_CREATED` (`<HISTORICAL_INQUIRY_REF>`, `Private Event`, `executive-suite`).
 - `2026-12-16T19:41:41Z`: `INQUIRY_UPDATED` -> `status = "Confirmed"`.
-- `2026-12-17T14:24:22Z`: `INQUIRY_UPDATED` (`GRD-682160` -> `"Contacted"` during Step 2D admin console testing).
-- `2026-12-17T14:24:29Z`: `INQUIRY_UPDATED` (`GRD-515657` -> `"Contacted"`, `updated_by = "thegrandorahotel@gmail.com"`, `dispatch_key = "inquiry_status:GRD-515657:2026-12-17T14:24:29.498127+00:00:confirmed->contacted"`), `7` seconds after `GRD-682160`.
-- **Conclusion:** During Step 2D manual Admin Dashboard testing, `GRD-515657` was inadvertently updated alongside `GRD-682160`. Both inquiries remain untouched at `Contacted` per Step 5 rules.
+- `2026-12-17T14:24:22Z`: `INQUIRY_UPDATED` (`<VERIFIED_TEST_INQUIRY_REF>` -> `"Contacted"` during Step 2D admin console testing).
+- `2026-12-17T14:24:29Z`: `INQUIRY_UPDATED` (`<HISTORICAL_INQUIRY_REF>` -> `"Contacted"`, `updated_by = "thegrandorahotel@gmail.com"`, `dispatch_key = "inquiry_status:<HISTORICAL_INQUIRY_REF>:2026-12-17T14:24:29.498127+00:00:confirmed->contacted"`), `7` seconds after `<VERIFIED_TEST_INQUIRY_REF>`.
+- **Conclusion:** During Step 2D manual Admin Dashboard testing, `<HISTORICAL_INQUIRY_REF>` was inadvertently updated alongside `<VERIFIED_TEST_INQUIRY_REF>`. Both inquiries remain untouched at `Contacted` per Step 5 rules.
 
-### Proposed Safe Remediation (If Owner Wants `GRD-515657` Restored to `Confirmed`)
+### Proposed Safe Remediation (If Owner Wants `<HISTORICAL_INQUIRY_REF>` Restored to `Confirmed`)
 
-- **Recommended Option (Admin UI):** Sign in at `http://localhost:3000/admin`, select `GRD-515657`, update status from `Contacted` -> `Confirmed` inside the confirmation dialog. Note that the backend will automatically dispatch a `guest_status_update` notification email to the inquiry's guest email with an audit log entry.
-- **Alternative Option (Silent Admin Script / No Guest Email):** If `GRD-515657` should be restored to `Confirmed` *without* emailing the guest, run an isolated database backup first and execute a targeted parameterized `UPDATE inquiries SET status = 'Confirmed' WHERE reference_id = 'GRD-515657';` with an accompanying `ADMIN_REMEDIATION` row in `audit_logs` rather than modifying it live via the API.
+- **Recommended Option (Admin UI):** Sign in at `http://localhost:3000/admin`, select `<HISTORICAL_INQUIRY_REF>`, update status from `Contacted` -> `Confirmed` inside the confirmation dialog. Note that the backend will automatically dispatch a `guest_status_update` notification email to the inquiry's guest email with an audit log entry.
+- **Alternative Option (Silent Admin Script / No Guest Email):** If `<HISTORICAL_INQUIRY_REF>` should be restored to `Confirmed` *without* emailing the guest, run an isolated database backup first and execute a targeted parameterized `UPDATE inquiries SET status = 'Confirmed' WHERE reference_id = '<HISTORICAL_INQUIRY_REF>';` with an accompanying `ADMIN_REMEDIATION` row in `audit_logs` rather than modifying it live via the API.
 
 ---
 
@@ -176,7 +176,7 @@ Verified through existing & updated automated unit/integration tests (no live up
 ### Database, Knowledge Base & Backup Preservation Snapshot
 
 - **SQLite Integrity (`backend/data/grandora.db`):** `PRAGMA integrity_check = ok`, `PRAGMA foreign_key_check = 0` violations, `schema_migrations = 7`.
-- **Inquiries Preserved:** Exact `2` existing inquiries preserved (`GRD-515657`: `Contacted`, `GRD-682160`: `Contacted`).
+- **Inquiries Preserved:** Exact `2` existing inquiries preserved (`<HISTORICAL_INQUIRY_REF>`: `Contacted`, `<VERIFIED_TEST_INQUIRY_REF>`: `Contacted`).
 - **Dispatches & Audits Preserved:** `notification_dispatches = 4`, `audit_logs = 23` (zero emails sent in Step 5).
 - **Vector Store Preserved (`backend/vector_store/store_info.json`):** `chunk_count = 45`, `embedding_model = FastLocalEmbedding`, `dimension = 384`.
 - **Backups Preserved (`backend/data/backups`):** `7` top-level entries (`11` recursive files) intact.
@@ -186,4 +186,4 @@ Verified through existing & updated automated unit/integration tests (no live up
 
 ## 10. Optional Owner Approval Request (Live Email Template Verification)
 
-Per Step 5 non-mutation rules, **no live emails were sent** (`notification_dispatches` stayed at `4`). The Step 4B redesigned HTML/text email templates are verified via `test_step4b_professional_email_templates_human_formatting_and_empty_notes_fallback`. If you would like live inbox rendering verified with the Step 4B templates (Guest Acknowledgement, Admin New Inquiry Alert, and Guest Status Update), please reply confirming permission to send one controlled test inquiry and clean up the temporary inquiry record afterward, or confirm if `GRD-515657` should be restored to `Confirmed`.
+Per Step 5 non-mutation rules, **no live emails were sent** (`notification_dispatches` stayed at `4`). The Step 4B redesigned HTML/text email templates are verified via `test_step4b_professional_email_templates_human_formatting_and_empty_notes_fallback`. If you would like live inbox rendering verified with the Step 4B templates (Guest Acknowledgement, Admin New Inquiry Alert, and Guest Status Update), please reply confirming permission to send one controlled test inquiry and clean up the temporary inquiry record afterward, or confirm if `<HISTORICAL_INQUIRY_REF>` should be restored to `Confirmed`.

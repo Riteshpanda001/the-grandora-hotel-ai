@@ -19,7 +19,7 @@
   - Updated outdated `gemini-flash-latest` primary model references in active guides/architecture docs (`ACTIVE_DOCS_GEMINI_FLASH_LATEST: []`).
 - **Multilingual RAG & Evaluation Documentation:** Documented [multilingual.py](../../../backend/app/rag/multilingual.py) (`English`, `Hindi Devanagari/Romanized`, `Odia script/Romanized`, mixed Hinglish), two-stage prompt-injection blocking, `85`-case deterministic retrieval (`68/68` supported, `17/17` negative/refusal), and separated `8/8` controlled live Hindi/Odia Gemini spot results while keeping historical report findings accurate.
 - **Link Validation & Privacy/Path Sanitization:**
-  - Converted all Windows `file:///` links into repository-relative Markdown paths (including fixing `18` pre-reorganization component subpaths and replacing an untracked `backend/.env` link with inline code formatting).
+  - Converted all Windows `<LOCAL_FILE_URI>` links into repository-relative Markdown paths (including fixing `18` pre-reorganization component subpaths and replacing an untracked `backend/.env` link with inline code formatting).
   - Post-edit link check: **`240 / 240` internal Markdown links resolved cleanly (`0` broken links)**.
   - Non-hotel personal guest emails, test user UUIDs, and developer machine paths were scrubbed (`BAD_EMAILS: 0`, replaced with `<VERIFIED_GUEST_EMAIL>`, `<INVITED_GUEST_EMAIL>`, `<VERIFIED_GUEST_USER_UUID>`, `<WORKSPACE_ROOT>`, `<CLEAN_CLONE_DIR>`, `<OFFLINE_BACKUP_BUNDLE>`).
 
@@ -84,7 +84,7 @@ Executed fresh after Task 3 completion without modifying any records, configs, o
 | Verification Check | Observed Fresh Result | Status |
 | :--- | :--- | :---: |
 | **SQLite Integrity (`backend/data/grandora.db`)** | `PRAGMA integrity_check = ok`, `PRAGMA foreign_key_check = 0` violations, `schema_migrations = 7` | **PASS** |
-| **Inquiries Preserved** | `2` records preserved unchanged: `GRD-515657` (`Contacted`), `GRD-682160` (`Contacted`) | **PASS** |
+| **Inquiries Preserved** | `2` records preserved unchanged: `<HISTORICAL_INQUIRY_REF>` (`Contacted`), `<VERIFIED_TEST_INQUIRY_REF>` (`Contacted`) | **PASS** |
 | **Dispatches & Audit Trail** | `notification_dispatches = 4`, `audit_logs = 23` preserved (`0` emails sent) | **PASS** |
 | **Backup Inventory (`backend/data/backups/`)** | `7` top-level entries, `11` recursive files, `1` subdirectory (`pre_phase3`) intact | **PASS** |
 | **Vector Store (`backend/vector_store/store_info.json`)** | `45` indexed chunks, `FastLocalEmbedding`, `dimension = 384` | **PASS** |

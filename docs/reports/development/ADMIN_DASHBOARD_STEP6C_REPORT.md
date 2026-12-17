@@ -55,7 +55,7 @@
 ## 5. Security & Audit Verification
 
 - **Strict Access Control:** All three endpoints (`GET /api/health/knowledge`, `POST /api/health/knowledge/reindex`, `POST /api/health/knowledge/test-retrieval`) enforce `Depends(verify_api_key)` and `Depends(require_admin)`. Unauthenticated callers receive `HTTP 401`; non-admin guests receive `HTTP 403`.
-- **Secret & Path Redaction:** Negative regression assertions in `test_knowledge_step6c.py` confirm `GEMINI_API_KEY`, full OS directory paths (`tmp_path`, `D:\...`), system prompts, private chat logs, and `file_path` fields are excluded from all diagnostic and retrieval test payloads.
+- **Secret & Path Redaction:** Negative regression assertions in `test_knowledge_step6c.py` confirm `GEMINI_API_KEY`, full OS directory paths (`tmp_path`, `<LOCAL_OS_PATH>`), system prompts, private chat logs, and `file_path` fields are excluded from all diagnostic and retrieval test payloads.
 - **Audit Trail:** `KnowledgeService` records `KB_REINDEXED` and `KB_REINDEX_FAILED` events to `AuditLogRepository` with the triggering admin's `actor_id` and `actor_role`.
 - **Gateway & Frontend Resilience:** Express gateway preserves `Authorization`, injects server-side `X-API-Key`, and applies standard error/timeout handling; UI handles `401` redirects, `403`, `409`, `429`/5xx retries, and `AbortController` cancellations cleanly.
 

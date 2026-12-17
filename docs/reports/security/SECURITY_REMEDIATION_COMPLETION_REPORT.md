@@ -52,7 +52,7 @@
 - **Recorded Remote State:** `origin` = `https://github.com/Riteshpanda001/the-grandora-hotel-ai.git`, `refs/heads/main` = `05f74ff4c2654b3fe0c0c46fa6487fb97f188031`.
 - **Untouched Production/Local Assets Verified:**
   - `backend/data/grandora.db`: `PRAGMA integrity_check = ok`, `0` FK violations, `schema v7`, `1` inquiry preserved.
-  - `backend/data/backups/`: `grandora.db.bak.*` (`5` files), `grandora.db.pre_restore.1797398209`, `pre_phase3/` (`5` files) intact.
+  - `backend/data/backups/`: `grandora.db.bak.*` (`5` files), `<PRE_RESTORE_SNAPSHOT>`, `pre_phase3/` (`5` files) intact.
   - `backend/.env` (`32` keys) & `frontend/.env` (`6` keys): intact and ignored by Git.
   - `backend/knowledge_base/documents/The_Grandora_Hotel_Knowledge_Base.pdf` & `backend/vector_store/` (`45` chunks, `384`D): intact.
 
@@ -86,7 +86,7 @@ Scanned `196` installed global Python packages (`229` total advisories across `2
 
 ## 6. Isolated Git History Rewrite & Verification Results
 
-Performed in isolated clone `scratch/grandora-clean-verify` from offline bundle `<OFFLINE_BACKUP_BUNDLE>`:
+Performed in isolated clone `<SCRATCH_DIR>/grandora-clean-verify` from offline bundle `<OFFLINE_BACKUP_BUNDLE>`:
 1. **`git-filter-repo` Pass 1 (`--invert-paths`):** Removed `backend/data/guest_feedback.json`, `backend/data/inquiries.json`, `backend/vector_store/inquiries.db`, and `backend/vector_store/inquiries.json.bak.*`.
 2. **`git-filter-repo` Pass 2 (`--replace-text`):** Scrubbed the exposed 16-char `SMTP_PASSWORD` literal and `SMTP_*` mailbox lines across all commits using a temporary external rule file immediately overwritten and unlinked afterwards.
 3. **Rewritten Commit Chain Verified (`5` commits):**

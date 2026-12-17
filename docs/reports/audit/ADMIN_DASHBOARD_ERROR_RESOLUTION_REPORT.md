@@ -21,7 +21,7 @@
 
 ## 2. Resolutions Implemented & Verified
 
-1. **Started Authoritative FastAPI Backend on `127.0.0.1:8000` (`task-5102` Daemon):**
+1. **Started Authoritative FastAPI Backend on `127.0.0.1:8000` (`<LOCAL_TASK_ID>` Daemon):**
    - Started `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000` cleanly with schema `v7`, `45` indexed chunks, and zero startup errors.
    - Re-verified live `:3000 <-> :8000` responses: `/api/health` (`200`), `/api/ready` (`200`, `schema_version: 7`, `indexed_chunks: 45`), `/api/inquiries`, `/api/inquiries/stats`, `/api/feedback`, `/api/inquiries/analytics`, `/api/health/knowledge`, and `/api/audit/logs` all transitioned cleanly from **`502`** to proper **`401 Authentication required`** when unauthenticated (with `INTERNAL_API_KEY` validated server-side).
 2. **Eliminated Misleading Zero Counts & Improved Error Messages Across All 6 Admin Sections:**
@@ -54,4 +54,4 @@
 | **SQLite & Vector Store** | **PASS** | `integrity: ok`, `fk_violations: 0`, `schema_version: 7`, `inquiries: 1` preserved, `45` chunks |
 | **Live Servers (`127.0.0.1:3000` <-> `127.0.0.1:8000`)** | **PASS (`200`/`401`)** | `thegrandorahotel@gmail.com` (`role: admin`) verified in Supabase alongside `2` confirmed guests (`<VERIFIED_GUEST_EMAIL>`, `<INVITED_GUEST_EMAIL>`); all 6 Admin proxy routes return `401` unauth instead of `502` |
 | **Backend SMTP (`backend/.env`)** | **MANUAL ACTION REQUIRED** | All 7 `SMTP_*` variables remain unset in `backend/.env`; requires credentials and live recipient approval |
-| **Live Browser Logged-In Admin Click-Through** | **MANUAL ACTION REQUIRED** | Refresh `/admin` at `http://localhost:3000` now that `127.0.0.1:8000` is running (`task-5102`) to verify live data across all 6 tabs visually |
+| **Live Browser Logged-In Admin Click-Through** | **MANUAL ACTION REQUIRED** | Refresh `/admin` at `http://localhost:3000` now that `127.0.0.1:8000` is running (`<LOCAL_TASK_ID>`) to verify live data across all 6 tabs visually |

@@ -18,16 +18,16 @@
 
 ---
 
-## 2. Owner Decisions & Historical `GRD-515657` Incident Record
+## 2. Owner Decisions & Historical `<HISTORICAL_INQUIRY_REF>` Incident Record
 
 Per explicit Step 6 owner instructions:
-- **Zero Mutations Performed:** Historical inquiry `GRD-515657` (`Contacted`) and `GRD-682160` (`Contacted`) remain completely untouched. No status restorations, direct SQL updates, record cleanups, account creations, live emails, model switches, or vector store overwrites occurred.
-- **Forensic Incident Summary (`GRD-515657`):**
+- **Zero Mutations Performed:** Historical inquiry `<HISTORICAL_INQUIRY_REF>` (`Contacted`) and `<VERIFIED_TEST_INQUIRY_REF>` (`Contacted`) remain completely untouched. No status restorations, direct SQL updates, record cleanups, account creations, live emails, model switches, or vector store overwrites occurred.
+- **Forensic Incident Summary (`<HISTORICAL_INQUIRY_REF>`):**
   - `2026-12-10T16:05:07Z`: `INQUIRY_CREATED` (`Private Event`, `executive-suite`).
   - `2026-12-16T19:41:41Z`: `INQUIRY_UPDATED` -> `status = "Confirmed"`.
-  - `2026-12-17T14:24:22Z`: `GRD-682160` updated -> `"Contacted"` during Step 2D manual Admin Console testing.
-  - `2026-12-17T14:24:29.498127Z`: `GRD-515657` updated -> `"Contacted"` by actor `thegrandorahotel@gmail.com` (`dispatch_key = "inquiry_status:GRD-515657:2026-12-17T14:24:29.498127+00:00:confirmed->contacted"`), `7` seconds after `GRD-682160`.
-  - **Unresolved Cause:** Database/audit forensics confirm the authenticated admin actor and timestamp (`7s` after `GRD-682160`), **but operator intent remains unresolved** (whether `GRD-515657` was modified intentionally during testing or inadvertently selected right after `GRD-682160`). Preserved as `Contacted` per owner decision.
+  - `2026-12-17T14:24:22Z`: `<VERIFIED_TEST_INQUIRY_REF>` updated -> `"Contacted"` during Step 2D manual Admin Console testing.
+  - `2026-12-17T14:24:29.498127Z`: `<HISTORICAL_INQUIRY_REF>` updated -> `"Contacted"` by actor `thegrandorahotel@gmail.com` (`dispatch_key = "inquiry_status:<HISTORICAL_INQUIRY_REF>:2026-12-17T14:24:29.498127+00:00:confirmed->contacted"`), `7` seconds after `<VERIFIED_TEST_INQUIRY_REF>`.
+  - **Unresolved Cause:** Database/audit forensics confirm the authenticated admin actor and timestamp (`7s` after `<VERIFIED_TEST_INQUIRY_REF>`), **but operator intent remains unresolved** (whether `<HISTORICAL_INQUIRY_REF>` was modified intentionally during testing or inadvertently selected right after `<VERIFIED_TEST_INQUIRY_REF>`). Preserved as `Contacted` per owner decision.
 
 ---
 
@@ -41,7 +41,7 @@ Inspected `232` workspace files (excluding `.git`, `node_modules`, `.venv`, `__p
   1. `frontend/package.json`: `autoprefixer` and `@testing-library/user-event` have zero references in `frontend/src/`. In addition, `vite`, `@vitejs/plugin-react`, and `@tailwindcss/vite` sit under `dependencies` rather than `devDependencies`, causing `npm ci --omit=dev` in `frontend/Dockerfile` to include build-time packages in the runtime image.
   2. Root `node_modules/`: Contains only build/test cache directories (`.vite`, `.vitest`, `.vitest-cache`) with no root `package.json` (can be removed cleanly with approval).
   3. Documentation Link & Model Alignment Hygiene:
-     - `docs/guides/DEPLOYMENT_GUIDE.md` references `GEMINI_MODEL=gemini-flash-latest` instead of `gemini-3.5-flash-lite` + `GEMINI_FALLBACK_MODELS` (`backend/.env.example`), and committed Markdown docs (`docs/README.md`, `docs/guides/DEPLOYMENT_GUIDE.md`, etc.) use local Windows `file:///d:/PROJECTS/The%20Grandora%20Hotel/...` links rather than repository-relative paths (`./...`, `../...`) needed on GitHub.
+     - `docs/guides/DEPLOYMENT_GUIDE.md` references `GEMINI_MODEL=gemini-flash-latest` instead of `gemini-3.5-flash-lite` + `GEMINI_FALLBACK_MODELS` (`backend/.env.example`), and committed Markdown docs (`docs/README.md`, `docs/guides/DEPLOYMENT_GUIDE.md`, etc.) use local Windows `<ABS_WORKSPACE_FILE_URI>` links rather than repository-relative paths (`./...`, `../...`) needed on GitHub.
   4. Runtime & Historical Backup Directory: `backend/data/backups/pre_phase3/` (`5` files) and `6` `.bak`/`.pre_restore` snapshots remain locally `.gitignore`-excluded; preserve unless manually archived off-host.
   5. `.github/modernize/.runtime/agent-hooks/`: Workspace runtime tooling hook files (ignored by Git via local `.gitignore`).
 
@@ -58,7 +58,7 @@ Inspected `232` workspace files (excluding `.git`, `node_modules`, `.venv`, `__p
 | Homepage, Navigation, Rooms & Suites | **Implemented and live verified** | Verified across Chromium Playwright (`http://localhost:3000`) + `App.test.tsx` + `HotelWebsiteStep4.test.tsx` |
 | Dining, Facilities, Events, Gallery | **Implemented and live verified** | `19/19` images loaded & decoded (`naturalWidth > 0`) on Chromium scroll; gallery lightbox & filters implemented |
 | Hotel Policies | **Implemented and live verified** | Keyboard tab navigation & policy rules verified in Chromium + `HotelWebsiteStep4.test.tsx` |
-| Contact Section & Inquiry Form | **Implemented and partially verified** | Live browser client validation & Step 2D owner live submission (`GRD-682160`) verified; automated step tests pass |
+| Contact Section & Inquiry Form | **Implemented and partially verified** | Live browser client validation & Step 2D owner live submission (`<VERIFIED_TEST_INQUIRY_REF>`) verified; automated step tests pass |
 | Legal Pages (`/privacy-policy`, `/terms`, `/inquiry-policy`, `/404`) | **Implemented but partially verified** | Routes & meta verified live in Chromium; text retains `DRAFT – Requires Hotel Management Approval` per [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md) |
 | Responsive Design (`320px–1920px`) | **Implemented and live verified** | `53/53` Playwright responsive checks passed cleanly |
 | Accessibility | **Implemented but partially verified** | Focus traps, `24px+` touch targets, contrast (`#8A6A35` `5.01:1`), and keyboard navigation verified; formal AT/NVDA screen-reader sweep not run |
@@ -82,7 +82,7 @@ Inspected `232` workspace files (excluding `.git`, `node_modules`, `.venv`, `__p
 | Login & Logout | **Implemented and live verified** | Owner-verified live guest login/logout (`Step 2D` & `Step 1C`); cross-tab storage/session listener automatically tested (`AuthRouting.test.tsx`) |
 | Password Recovery & Change Password (Current Password) | **Implemented and live verified** | Owner-verified live recovery email, reset, authenticated password change, and fresh login; wrong current-password test verified via unit suite |
 | Change Email Address | **Implemented and automatically verified** | Secure `updateEmail` + `/auth/confirm` verified in `GuestDashboardStep5B.test.tsx`; live dual-confirmation click pending owner UAT |
-| Guest Profile, Inquiry History, Details, Account Ownership & Protected Routes | **Implemented and live verified** | Protected routes verified by `AuthRouting.test.tsx` (13) + mocked Chromium dashboard UI check + owner Step 2D live view of `GRD-682160` |
+| Guest Profile, Inquiry History, Details, Account Ownership & Protected Routes | **Implemented and live verified** | Protected routes verified by `AuthRouting.test.tsx` (13) + mocked Chromium dashboard UI check + owner Step 2D live view of `<VERIFIED_TEST_INQUIRY_REF>` |
 | Anonymous Inquiry Claiming (`POST /api/inquiries/claim`) | **Implemented and automatically verified** | Atomic `claim_token_hash` check tested across `test_inquiry_claim_step5c.py` + `InquiryClaimStep5C.test.tsx` |
 
 ### 4.4 Administrator Console
@@ -96,8 +96,8 @@ Inspected `232` workspace files (excluding `.git`, `node_modules`, `.venv`, `__p
 | Feature | Status | Evidence / Notes |
 | :--- | :--- | :--- |
 | REST APIs, Express Gateway (`:3000 -> :8000`), SQLite WAL & Migrations (`v7`) | **Implemented and live verified** | Live `:3000/api/health`, `:8000/api/ready`, `20/20` live HTTP probes, `Gateway.test.ts` (11), `test_database_integrity_fixes.py` |
-| Backup & Restore (`DatabaseManager`) | **Implemented and automatically verified** | Verified cleanly on isolated temp copy restoring `grandora.db.pre_restore.1797398209` (`integrity=ok`, `0` FK, `v7`) |
-| Supabase Auth (`ES256` JWKS) & SMTP Integration | **Implemented and live verified** | Live JWKS `200`; live SMTP `GRD-682160` 3-email delivery verified in Step 2D |
+| Backup & Restore (`DatabaseManager`) | **Implemented and automatically verified** | Verified cleanly on isolated temp copy restoring `<PRE_RESTORE_SNAPSHOT>` (`integrity=ok`, `0` FK, `v7`) |
+| Supabase Auth (`ES256` JWKS) & SMTP Integration | **Implemented and live verified** | Live JWKS `200`; live SMTP `<VERIFIED_TEST_INQUIRY_REF>` 3-email delivery verified in Step 2D |
 | Notification Deduplication, Error Handling, Rate Limiting, Security Headers, Logging | **Implemented and automatically verified** | `test_email_notifications.py` (6/6), `test_improvements.py`, `20/20` live HTTP probes |
 | Docker, CI/CD & Production Deployment Prep | **Implemented but partially verified** | `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `.github/workflows/ci.yml` inspected; Docker image build/run not executed locally (no live prod host rollout yet) |
 
@@ -106,7 +106,7 @@ Inspected `232` workspace files (excluding `.git`, `node_modules`, `.venv`, `__p
 ## 5. Task 3 — Verification Gap Matrix & Step-by-Step Manual Owner UAT
 
 ### Live vs Mocked / Deterministic / Owner-Verified Clarity
-- **Owner Live Verified Previously:** Guest inquiry + 3 SMTP emails (`GRD-682160`), admin `/admin` sign-in + all 6 modules, password recovery email + reset + current-password Change Password + fresh login, original leaked GitHub App Password revoked.
+- **Owner Live Verified Previously:** Guest inquiry + 3 SMTP emails (`<VERIFIED_TEST_INQUIRY_REF>`), admin `/admin` sign-in + all 6 modules, password recovery email + reset + current-password Change Password + fresh login, original leaked GitHub App Password revoked.
 - **Step 5/6 Live Automated Probes Verified:** `19/19` home images, public validation/policies/legal/404, live browser SSE AI chat/citations/history/delete, `:8000/api/ready` + `:3000/api/health`, Supabase JWKS `200`, `20/20` security HTTP probes, `8` live non-streaming + `1` live streaming Gemini probe (`gemini-3.5-flash-lite`; `48.35s` max non-stream / `36.0s` max stream bound; Free `$0` / Paid `$0.30` in & `$2.50` out per 1M tokens).
 - **Mocked / Deterministic / Automated Only (Not Live-Interactive Browser):**
   - Mocked browser Playwright dashboards (`GuestDashboard` & `AdminDashboard` with `app_metadata.role` mocks), Vitest auth flows (`AuthRouting.test.tsx`, `GuestAuthStep5A.test.tsx`, `GuestDashboardStep5B.test.tsx`, `InquiryClaimStep5C.test.tsx`), `test_step4b_professional_email_templates_human_formatting_and_empty_notes_fallback` (Step 4B redesigned email templates not sent to a live inbox due to non-send rule), screen-reader software testing (NVDA/VoiceOver not run), and live browser wrong-current-password / Change-Email / self-signup verification / cross-tab logout.
@@ -139,9 +139,9 @@ Inspected `232` workspace files (excluding `.git`, `node_modules`, `.venv`, `__p
 
 Verified directly on disk and via isolated temporary recovery:
 - **Active DB (`backend/data/grandora.db`):** `PRAGMA integrity_check = ok`, `PRAGMA foreign_key_check = 0` violations, `schema_migrations = 7`.
-- **Preserved Records:** `2` inquiries (`GRD-515657`: `Contacted`, `GRD-682160`: `Contacted`), `4` `notification_dispatches`, `23` `audit_logs`.
+- **Preserved Records:** `2` inquiries (`<HISTORICAL_INQUIRY_REF>`: `Contacted`, `<VERIFIED_TEST_INQUIRY_REF>`: `Contacted`), `4` `notification_dispatches`, `23` `audit_logs`.
 - **Backup Inventory (`backend/data/backups/`):** `7` top-level entries (`6` SQLite backup files + `1` subdirectory `pre_phase3`), `11` recursive files, `1` recursive directory.
-- **Isolated Restoration Test:** Copied DB to an isolated temp directory and restored `backend/data/backups/grandora.db.pre_restore.1797398209` via `DatabaseManager.restore_from_backup()` -> `integrity = ok`, `fk_violations = 0`, `schema_version = 7` (active DB untouched).
+- **Isolated Restoration Test:** Copied DB to an isolated temp directory and restored `backend/data/backups/<PRE_RESTORE_SNAPSHOT>` via `DatabaseManager.restore_from_backup()` -> `integrity = ok`, `fk_violations = 0`, `schema_version = 7` (active DB untouched).
 - **Vector Store (`backend/vector_store/`):** `45` chunks, `FastLocalEmbedding`, dimension `384`.
 - **Automated Regression Suite Snapshot (Post-All-Edits):**
   - `python -m pip check` (`No broken requirements found`), `compileall` (`exit 0`), `python -m pytest backend/tests/ -q` -> **`126 passed`** (`28.35s`).
@@ -158,7 +158,7 @@ Verified directly on disk and via isolated temporary recovery:
 1. `chore(security): remediate backend runtime dependencies and document requirements-ml` (`backend/requirements.txt`, `backend/requirements-ml.txt`, `backend/.env.example`)
 2. `feat(rag): harden Gemini failover, sentence-split follow-up retrieval, and 61-case benchmark` (`backend/app/core/*`, `backend/app/rag/*`, `backend/app/services/*`, `backend/app/utils/*`, `backend/tests/rag_eval_dataset.json`, `backend/tests/test_rag_assistant_step3.py`, `backend/tests/test_email_notifications.py`)
 3. `feat(ui): complete Step 4/4B hotel UI/UX, accessible sidebar/focus-traps, and human dashboard formatting` (`frontend/index.html`, `frontend/src/**`, `frontend/src/hooks/useFocusTrap.ts`, `frontend/src/test/*`)
-4. `docs: add Step 1D-6 security, SMTP, RAG, UI/UX, live E2E, and final release readiness reports` (`docs/reports/**/*.md`) *(recommended: convert remaining `file:///d:/...` doc links to repo-relative links beforehand)*
+4. `docs: add Step 1D-6 security, SMTP, RAG, UI/UX, live E2E, and final release readiness reports` (`docs/reports/**/*.md`) *(recommended: convert remaining `<ABS_WORKSPACE_FILE_URI>` doc links to repo-relative links beforehand)*
 
 ---
 

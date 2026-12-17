@@ -67,7 +67,7 @@ Audited the end-to-end Retrieval-Augmented Generation (RAG) and Gemini LLM orche
 | `npm --prefix frontend test` | **76 / 76 passed** across `12` test files (`19.30s`) |
 | `npm --prefix frontend run build` | Passed (`vite build` in `1.49s` + `tsc -p tsconfig.server.json`) |
 | **Combined Automated Tests** | **200 / 200 passed** |
-| SQLite `backend/data/grandora.db` | `PRAGMA integrity_check = ok`, `0` FK violations, schema `v7`, `2` inquiries preserved (`GRD-515657`, `GRD-682160`) |
+| SQLite `backend/data/grandora.db` | `PRAGMA integrity_check = ok`, `0` FK violations, schema `v7`, `2` inquiries preserved (`<HISTORICAL_INQUIRY_REF>`, `<VERIFIED_TEST_INQUIRY_REF>`) |
 | Vector Store (`backend/vector_store/store_info.json`) | `45` chunks, `FastLocalEmbedding`, dimension `384` |
 | Backups (`backend/data/backups/`) | `7` top-level items (`12` recursive items) untouched |
 | Live Local Servers | `http://127.0.0.1:8000/api/ready` (`200`, `ready: true`) & `http://localhost:3000/api/health` (`200`) |

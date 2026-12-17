@@ -24,7 +24,7 @@
 | Verification Check | Observed Output | Status |
 | :--- | :--- | :--- |
 | **SQLite Schema & Integrity (`backend/data/grandora.db`)** | `schema_version=7`, `PRAGMA integrity_check = ok`, `PRAGMA foreign_key_check = 0` violations, preserved counts: `inquiries=1`, `chat_sessions=1`, `chat_messages=2`, `feedback=0`, `audit_logs=19`, `notification_dispatches=0` | **PASS** |
-| **Pre-Migration Backup (`backend/data/backups/`)** | `grandora.db.bak.1797398018` validated (`schema_version=6`, `ok`) before `v7` upgrade | **PASS** |
+| **Pre-Migration Backup (`backend/data/backups/`)** | `<BACKUP_SNAPSHOT>` validated (`schema_version=6`, `ok`) before `v7` upgrade | **PASS** |
 | **Isolated Backup & Restore Test** | Temp copy backed up (`bak_valid_ver=7`) and restored cleanly (`restored_ver=7`) | **PASS** |
 | **Vector Store (`backend/vector_store/store_info.json`)** | `chunk_count=45`, `embedding_model='FastLocalEmbedding'`, `dimension=384` | **PASS** |
 | **Production Bundle Secret Scan (`frontend/dist/`)** | `0` backend keys or secrets in bundle (only library string `startsWith('sb_secret_')` inside `@supabase/supabase-js` browser safety check) | **PASS** |

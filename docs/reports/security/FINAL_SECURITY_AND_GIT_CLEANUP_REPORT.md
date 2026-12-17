@@ -36,11 +36,11 @@ All `8` deleted historical files preserved inside commit `e4c066c` were inspecte
 | `backend/data/guest_feedback.json` | `3,018 B` | `11` | `11` feedback comments, **`0` `user_id` values** (`fb_*` test entries) | **Low** (synthetic/automated concierge feedback test fixture) |
 | `backend/data/inquiries.json` | `3,465 B` | `8` | **`8/8` (`100%`) contain synthetic test markers** (`example.com`, `example.in`, 12-char test domain, dummy `+...-98765...`/`555` phone format; `0` `userId`, `0` `adminNotes`) | **Low** (dummy test data) |
 | `backend/vector_store/inquiries.db` | `40,960 B` | `42` | **`42/42` (`100%`) contain synthetic test markers** (`example.com`, `example.in`, 12-char test domain, test phone strings; `10` synthetic test `userId` tokens, `0` `adminNotes`) | **Low–Moderate** (dummy/test SQLite table mimicking production schema; should still be scrubbed before public exposure) |
-| `backend/vector_store/inquiries.json.bak.1795890808` | `8,041 B` | `17` | `17/17` (`100%`) synthetic test markers (`0` `userId`, `0` `adminNotes`) | **Low** (pre-migration test snapshot) |
-| `backend/vector_store/inquiries.json.bak.1795890884` | `11,279 B` | `21` | `21/21` (`100%`) synthetic test markers (`1` synthetic `userId`) | **Low** |
-| `backend/vector_store/inquiries.json.bak.1795890941` | `13,429 B` | `25` | `25/25` (`100%`) synthetic test markers (`2` synthetic `userId`) | **Low** |
-| `backend/vector_store/inquiries.json.bak.1795891257` | `15,579 B` | `29` | `29/29` (`100%`) synthetic test markers (`3` synthetic `userId`) | **Low** |
-| `backend/vector_store/inquiries.json.bak.1795891712` | `21,993 B` | `41` | `41/41` (`100%`) synthetic test markers (`10` synthetic `userId`) | **Low–Moderate** (schema/data snapshot in history) |
+| `backend/vector_store/<LEGACY_JSON_BACKUP>` | `8,041 B` | `17` | `17/17` (`100%`) synthetic test markers (`0` `userId`, `0` `adminNotes`) | **Low** (pre-migration test snapshot) |
+| `backend/vector_store/<LEGACY_JSON_BACKUP>` | `11,279 B` | `21` | `21/21` (`100%`) synthetic test markers (`1` synthetic `userId`) | **Low** |
+| `backend/vector_store/<LEGACY_JSON_BACKUP>` | `13,429 B` | `25` | `25/25` (`100%`) synthetic test markers (`2` synthetic `userId`) | **Low** |
+| `backend/vector_store/<LEGACY_JSON_BACKUP>` | `15,579 B` | `29` | `29/29` (`100%`) synthetic test markers (`3` synthetic `userId`) | **Low** |
+| `backend/vector_store/<LEGACY_JSON_BACKUP>` | `21,993 B` | `41` | `41/41` (`100%`) synthetic test markers (`10` synthetic `userId`) | **Low–Moderate** (schema/data snapshot in history) |
 
 **Conclusion:** Inspection confirms the `e4c066c` historical data files contain **dummy automated/integration test fixtures rather than live hotel guest bookings or real customer inquiries**, with zero consumer webmail (`gmail`/`yahoo`/`outlook`) addresses found. Nevertheless, retaining SQLite `.db` and inquiry `.json.bak.*` history in a public repository creates unnecessary exposure and clutter and should be purged via `git-filter-repo`.
 
@@ -81,7 +81,7 @@ All `8` deleted historical files preserved inside commit `e4c066c` were inspecte
   - `backend/.env` → **Ignored** (`backend/.gitignore:34`)
   - `frontend/.env` → **Ignored** (`frontend/.gitignore:18`)
   - `backend/data/grandora.db` → **Ignored** (`backend/.gitignore:57`)
-  - `backend/data/backups/grandora.db.bak.1797398018` → **Ignored** (`backend/.gitignore:57`)
+  - `backend/data/backups/<BACKUP_SNAPSHOT>` → **Ignored** (`backend/.gitignore:57`)
   - `backend/vector_store/grandora_embeddings.npy` → **Ignored** (`backend/.gitignore:60`)
   - `backend/vector_store/grandora_index.json` → **Ignored** (`backend/.gitignore:61`)
   - `backend/.env.example` & `frontend/.env.example` → **Tracked** (templates preserved intentionally; requires placeholder sanitization for `backend/.env.example`).
@@ -184,7 +184,7 @@ python -m pip_audit -r backend/requirements.txt
 ## 11. Active Assets Verification (Intact After Audit)
 
 - **`backend/data/grandora.db`:** `PRAGMA integrity_check = ok`, `0` FK violations, `1` preserved inquiry, schema `v7`.
-- **`backend/data/backups/`:** `grandora.db.bak.*` (`5` files), `grandora.db.pre_restore.1797398209`, and `pre_phase3/` (`5` files) intact.
+- **`backend/data/backups/`:** `grandora.db.bak.*` (`5` files), `<PRE_RESTORE_SNAPSHOT>`, and `pre_phase3/` (`5` files) intact.
 - **`backend/.env` & `frontend/.env`:** Intact (`32` and `6` keys respectively), ignored by Git.
 - **`backend/vector_store/`:** `grandora_embeddings.npy`, `grandora_index.json`, and `store_info.json` (`45` chunks) intact.
 

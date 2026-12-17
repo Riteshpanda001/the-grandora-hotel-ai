@@ -5,7 +5,7 @@
 
 ## Phase Tracker
 
-- [x] **Phase 1 — Verify Previously Resolved Errors** (`COMPLETE`: schema `v7` durable `notification_dispatches`, atomic `update_with_previous`, pre-migration backup `grandora.db.bak.1797398018`, `4/4` `test_email_notifications.py` passed)
+- [x] **Phase 1 — Verify Previously Resolved Errors** (`COMPLETE`: schema `v7` durable `notification_dispatches`, atomic `update_with_previous`, pre-migration backup `<BACKUP_SNAPSHOT>`, `4/4` `test_email_notifications.py` passed)
 - [x] **Phase 2 — Complete Supabase Authentication** (`PARTIAL / MANUAL ACTION REQUIRED`: codebase, ES256 JWKS, anti-enumeration registration, `updateEmail`, and `manage_admin.py` ready; live `jdhgylaxvtgycftitoxn.supabase.co` currently returns Cloudflare `HTTP 526 Invalid SSL certificate` and `0` hosted users await approval)
 - [x] **Phase 3 — Complete SMTP and Email Functionality** (`COMPLETE CODE / MANUAL ACTION REQUIRED`: STARTTLS `587`, SSL `465`, templates, CRLF sanitization, durable dedup tested; `SMTP_*` credentials unset in `backend/.env`)
 - [x] **Phase 4 — Complete Frontend and Browser Testing** (`COMPLETE CODE & RTL / NOT TESTED IN LIVE CHROME`: responsive classes, accessibility, and `72/72` frontend tests pass; Chrome DevTools `DevToolsActivePort` unavailable on host)

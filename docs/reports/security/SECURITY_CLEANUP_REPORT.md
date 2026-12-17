@@ -9,7 +9,7 @@
 
 ### Created
 - [SECURITY_CLEANUP_REPORT.md](SECURITY_CLEANUP_REPORT.md) — This report.
-- Verified SQLite Backup: `backend/data/backups/grandora.db.bak.1797066972` (gitignored, preserved on disk).
+- Verified SQLite Backup: `backend/data/backups/<BACKUP_SNAPSHOT>` (gitignored, preserved on disk).
 
 ### Modified
 - [.gitignore](../../../.gitignore) — Added comprehensive exclusions for `.env*` (`!.env.example`), `node_modules/`, Python caches (`__pycache__/`, `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`), virtual environments (`venv/`, `.venv/`, `env/`, `ENV/`), build outputs (`dist/`, `dist-server/`, `build/`, `*.tsbuildinfo`), logs (`*.log`, `logs/`), private databases (`*.db*`, `*.sqlite*`, `backend/data/`), backups (`*.bak*`, `*.pre_restore*`), `.aistudio/`, and `.tempmediaStorage/`.
@@ -60,7 +60,7 @@
   - `PRAGMA foreign_key_check`: **`0` violations**
   - Preserved Row Counts: `inquiries=1`, `chat_sessions=1`, `chat_messages=2`, `feedback=0`, `audit_logs=19`, `schema_migrations=6`
 - **Verified Backup Created (`DatabaseManager.create_backup()`):**
-  - Path: `backend/data/backups/grandora.db.bak.1797066972`
+  - Path: `backend/data/backups/<BACKUP_SNAPSHOT>`
   - Size: `143,360` bytes
   - `DatabaseManager._validate_backup_database()`: **Passed** (`schema_version=6`, `PRAGMA integrity_check=ok`, `PRAGMA foreign_key_check=0 violations`, identical row counts across all tables).
 

@@ -49,7 +49,7 @@
 ### Active Runtime Assets Confirmed Intact (`<WORKSPACE_ROOT>`)
 - `backend/.env` & `frontend/.env`: **Preserved** (untracked & `.gitignore`-protected).
 - `backend/data/grandora.db`: **Preserved** (`PRAGMA integrity_check = ok`, `0` FK violations, `schema v7`, `1` inquiry preserved).
-- `backend/data/backups/`: **Preserved** (`12` files across `grandora.db.bak.*` [`5`], `grandora.db.pre_restore.1797398209`, and `pre_phase3/` [`5`]).
+- `backend/data/backups/`: **Preserved** (`12` files across `grandora.db.bak.*` [`5`], `<PRE_RESTORE_SNAPSHOT>`, and `pre_phase3/` [`5`]).
 - `<OFFLINE_BACKUP_BUNDLE>`: **Preserved offline outside repo** (`05f74ff` historical backup; never upload).
 - `backend/knowledge_base/documents/The_Grandora_Hotel_Knowledge_Base.pdf` & `backend/vector_store/`: **Preserved** (`45` indexed chunks, `384`D `FastLocalEmbedding`).
 - Latest authentication fixes (`App.tsx`, `AuthContext.tsx`, `GuestAuthModal.tsx`, `GuestDashboard.tsx`, `redirect.ts`, `types/auth.ts`, `GuestAuthStep5A.test.tsx`) & all audit/remediation reports under `docs/`: **Preserved**.

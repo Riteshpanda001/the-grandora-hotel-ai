@@ -68,7 +68,7 @@ Verified on live `backend/data/grandora.db` after Step 6A implementation:
 | Task 2 — Server pagination, filters, details, archive & restore | **PASS** | `limit=10`/`offset`/`X-Total-Count`, `inquiryType` & `dateFrom`/`dateTo`, filter resets, `alertdialog` Archive/Restore, permanent deletion removed. |
 | Task 3 — Admin RBAC, 401/403 handling, abort & duplicate locks | **PASS** | Verified in backend RBAC tests and frontend `AdminDashboardStep6A.test.tsx`. |
 | Task 4 — Automated verification (`compileall`, `pytest`, `lint`, `test`, `build`) | **PASS** | 163 automated tests passed; 0 TypeScript errors; production bundle built. |
-| Live E2E (`:3000 -> :8000` with live Supabase Admin login) | **MANUAL ACTION REQUIRED** | Requires starting FastAPI locally on port `8000` alongside `:3000` (`task-3705`) and signing in as a provisioned administrator in Chrome/Edge. |
+| Live E2E (`:3000 -> :8000` with live Supabase Admin login) | **MANUAL ACTION REQUIRED** | Requires starting FastAPI locally on port `8000` alongside `:3000` (`<LOCAL_TASK_ID>`) and signing in as a provisioned administrator in Chrome/Edge. |
 
 ### Manual Verification Steps
 

@@ -84,4 +84,4 @@ Executed against `RAGPipeline` + `GeminiProvider` (`gemini-3.5-flash-lite`) with
 - `python -m compileall -q backend/app backend/scripts`: **Exit `0`**
 - `python -m pytest backend/tests/ -q`: **`127 passed`**, `8` warnings in `28.25s` (`0` failed, `0` skipped)
 - `backend/vector_store/store_info.json`: `chunk_count = 45`, `embedding_model = FastLocalEmbedding`, `dimension = 384` (unmodified)
-- `backend/data/grandora.db`: `PRAGMA integrity_check = ok`, existing inquiries preserved (`GRD-515657`: `Contacted`, `GRD-682160`: `Contacted`), `notification_dispatches = 4` (no emails sent)
+- `backend/data/grandora.db`: `PRAGMA integrity_check = ok`, existing inquiries preserved (`<HISTORICAL_INQUIRY_REF>`: `Contacted`, `<VERIFIED_TEST_INQUIRY_REF>`: `Contacted`), `notification_dispatches = 4` (no emails sent)

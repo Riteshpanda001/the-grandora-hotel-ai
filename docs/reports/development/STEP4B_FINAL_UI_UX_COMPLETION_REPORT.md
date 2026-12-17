@@ -49,7 +49,7 @@
 
 Verified directly on disk without modifying production records:
 - **SQLite Integrity (`backend/data/grandora.db`):** `PRAGMA integrity_check` = `ok`, `PRAGMA foreign_key_check` = `0` violations, `schema_migrations` version = `7`.
-- **Inquiry Records:** `2` records preserved (`GRD-515657`: `Contacted`, `GRD-682160`: `Contacted`).
+- **Inquiry Records:** `2` records preserved (`<HISTORICAL_INQUIRY_REF>`: `Contacted`, `<VERIFIED_TEST_INQUIRY_REF>`: `Contacted`).
 - **Operational Tables:** `notification_dispatches` = `4`, `audit_logs` = `23`.
 - **Backups Directory (`backend/data/backups`):** `7` top-level entries (`pre_phase3` + 6 backup files), `12` recursive entries.
 - **Vector Store (`backend/vector_store/`):** `45` chunks, `FastLocalEmbedding` (`384` dimensions).

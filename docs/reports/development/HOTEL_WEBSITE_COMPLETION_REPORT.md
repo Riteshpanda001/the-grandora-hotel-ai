@@ -92,11 +92,11 @@
   - `POST /api/inquiries` with past check-out `2020-01-01` -> `422`
   - `POST /api/inquiries` with fractional `guests: 2.5` -> `422`
   - `POST /api/inquiries` with Unicode name `"José María"` and valid future stay -> `201 Created` (`GRD-` reference returned)
-- **Live Server Status (`task-3705`):**
+- **Live Server Status (`<LOCAL_TASK_ID>`):**
   - Express + Vite dev server (`npm run dev`) is running on `http://localhost:3000` (proxying `/api` to `http://127.0.0.1:8000`).
   - Starting FastAPI unsandboxed on port `8000` failed permission check in this session and was not retried; see Manual Actions below.
 - **Browser Subagent Attempt:**
-  - Invoked `browser` subagent (`Website QA Browser Reviewer` role) against `http://localhost:3000/`. Chrome DevTools could not attach (`ENOENT` on `DevToolsActivePort` at `C:\Users\arjun\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`). Stopped immediately without workarounds.
+  - Invoked `browser` subagent (`Website QA Browser Reviewer` role) against `http://localhost:3000/`. Chrome DevTools could not attach (`ENOENT` on `DevToolsActivePort` at `<LOCAL_CHROME_USER_DATA_DIR>/DevToolsActivePort`). Stopped immediately without workarounds.
 
 ---
 
@@ -132,6 +132,6 @@
    cd backend
    python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
    ```
-   (Express dev server on `http://localhost:3000` is already running in background task `task-3705`.)
+   (Express dev server on `http://localhost:3000` is already running in background task `<LOCAL_TASK_ID>`.)
 2. **Manual Responsive & Accessibility Inspection:** Open `http://localhost:3000/` in Chrome/Edge DevTools at `320px`, `375px`, `390px`, `768px`, `1024px`, `1440px`, and `1920px` (or enable Chrome remote debugging at `chrome://inspect/#remote-debugging` if automating later). Verify Hero viewport framing, Navbar Admin badge contrast, `CookieNotice` non-overlap above the AI launcher, room detail modal `Rate on Inquiry` behavior, and inquiry form end-to-end submission against live backend `:8000`.
 3. **Step 5 (Guest Dashboard) Integration Hook:** Read pending anonymous claims via `getPendingInquiryClaims()` in `frontend/src/lib/pendingClaim.ts` and call `removePendingInquiryClaim(referenceId)` / `clearPendingInquiryClaims()` once `POST /api/inquiries/claim` succeeds in `GuestDashboard.tsx`.

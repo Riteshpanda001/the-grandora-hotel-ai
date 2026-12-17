@@ -73,7 +73,7 @@ Ran after the final Step 5D edits:
 | Step 5C — Secure Inquiry Tracking & Claiming | **PASS** | Explicit confirmation, 24h client & server TTL, atomic single-use SQLite update, replay/unverified/403 protections, logout & account-switch cleanup verified. |
 | Admin Authorization & Private Cleanup | **PASS** | `AdminProtectedRoute` and backend `require_admin` tested; no secrets/tokens in logs, DOM, URLs, or `localStorage`. |
 | Secure Email Address Change | **OUT OF SCOPE** | Deferred to Step 7 per instructions. |
-| Live E2E (`:3000 -> :8000`) & Hosted Supabase Account Flow | **MANUAL ACTION REQUIRED** | Express (`:3000`, `task-3705`) is running, while unsandboxed FastAPI `:8000` startup requires user launch and Chrome DevTools remote debugging (`DevToolsActivePort`) was unavailable on host. |
+| Live E2E (`:3000 -> :8000`) & Hosted Supabase Account Flow | **MANUAL ACTION REQUIRED** | Express (`:3000`, `<LOCAL_TASK_ID>`) is running, while unsandboxed FastAPI `:8000` startup requires user launch and Chrome DevTools remote debugging (`DevToolsActivePort`) was unavailable on host. |
 
 ---
 

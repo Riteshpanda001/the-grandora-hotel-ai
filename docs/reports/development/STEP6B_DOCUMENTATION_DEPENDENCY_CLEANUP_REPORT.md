@@ -53,7 +53,7 @@ Evaluated across `frontend/src/**`, `frontend/vite.config.ts`, `frontend/vitest.
   - `node_modules/.vitest` (`1` file, `37` bytes)
   - `node_modules/.vitest-cache` (`68` files, `3,096,171` bytes)
 - **Removed:** All `3` cache directories (**`71` cache files**) and the resulting empty root `node_modules/` directory (`3,099,009` bytes / `~2.96 MiB` recovered).
-- **Preserved:** [frontend/node_modules](../../../frontend/package.json) (dev/runtime packages intact), `.git/`, `.github/`, `.gitignore`, `.pytest_cache/`, `backend/`, `docs/`, [docker-compose.yml](../../../docker-compose.yml), and [README.md](../../../README.md).
+- **Preserved:** `frontend/node_modules/` (dev/runtime packages intact; `.gitignore`-excluded), `.git/`, `.github/`, `.gitignore`, `.pytest_cache/`, `backend/`, `docs/`, [docker-compose.yml](../../../docker-compose.yml), and [README.md](../../../README.md).
 
 ---
 

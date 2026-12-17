@@ -1,92 +1,112 @@
-# Final GitHub Release Manifest & Security Review — The Grandora Hotel
+# Final GitHub Release Manifest & Commit Plan — The Grandora Hotel
 
 **Repository:** `https://github.com/Riteshpanda001/the-grandora-hotel-ai`  
-**Task 1 Initial Inspection:** `2026-12-17` (at `c832246`)  
-**Task 2 Deep Security Review:** `2026-12-17` (at `e050851`)  
-**Task 2B Documentation Privacy Cleanup:** `2026-12-17` (`24` Markdown files sanitized cleanly)  
-**Mode:** Strictly Read-Only Git & Documentation Hygiene Review (Zero staging, commits, pushes, reverts, or history rewrites executed)
+**Task 3 Final Inventory Date:** `2026-12-17` (inspected against `c9619f9`)  
+**Mode:** Strictly Read-Only Git Inventory & Planning (Zero `git add`, `commit`, `push`, `force-push`, history rewrites, deletions, or deployments executed)
 
 ---
 
-## 1. Live Git Repository State & Count Correction (`2026-12-17`)
+## 1. Final Live Git State & Newly Published Commits (`2026-12-17`)
 
-- **Projected Count Correction:** The initial Task 1 manifest miscounted `211` tracked + `1` modified tracked + `1` new as `213`. Because a modified tracked file is already included in the `211` baseline, **`211 + 1 new = 212` total tracked files**.
-- **Current Live Branch & Sync State (Observed at Task 2/2B):** Local `HEAD` and remote `origin/main` match at **`e0508518c2c8ac25860c8832e9339196b07994a9`** (`Update doc`, **`212`** tracked files):
+Read-only verification confirms two additional commits (**`e1f47bb`** and **`c9619f9`**) were published to `origin/main` after Task 2 (`e050851`), bringing all Task 2B documentation privacy cleanups cleanly into `origin/main`:
 
 | Git Metric | Observed Value |
 | :--- | :--- |
 | **Current Branch** | `main` (`## main...origin/main`) |
-| **Local `HEAD` & `origin/main` `HEAD`** | `e0508518c2c8ac25860c8832e9339196b07994a9` (`0` ahead, `0` behind prior to Task 2B working-tree doc edits) |
-| **Total Tracked Files (`git ls-files`)** | **`212` files** (`24` documentation `.md` files modified in Task 2B; `0` new files, `0` deleted) |
-| **Reachable History Depth** | **`11` commits**, **`300` reachable object paths** across all refs (`git rev-list --all --count = 11`) |
-| **Legacy Contaminated Ancestor Check** | `05f74ff` & `e4c066c` **not reachable** from `origin/main` or `HEAD` (`git merge-base --is-ancestor` exit `1`) |
-| **Local `.bundle` Files in Workspace** | **`0`** (`BUNDLES_IN_ROOT: []`) |
-| **Ignored Runtime / Cache Entries (`!!`)** | **`26` top-level ignored entries** (`git status --porcelain=v1 --ignored=matching`) |
+| **Local `HEAD`** | `c9619f95afe6169d6eb756c2232e8209e6c55ba1` (`Update report`) |
+| **Remote `origin/main` `HEAD`** | `c9619f95afe6169d6eb756c2232e8209e6c55ba1` (`git ls-remote origin refs/heads/main`) |
+| **Ahead / Behind Count** | **`0` ahead, `0` behind** (`git rev-list --left-right --count HEAD...origin/main`) |
+| **Reachable Commits (`origin/main`)** | **`13` commits** (`git rev-list --all --count = 13`) |
+| **Total Tracked Files (`git ls-files`)** | **`212` files** (`0` untracked, `0` deleted) |
+| **Pending Working Tree Changes** | **`1` modified tracked file ONLY:** `docs/reports/development/FINAL_GITHUB_RELEASE_MANIFEST.md` (strictly this Task 3 manifest update; `0` code/config/test/DB edits) |
 
----
+### Already Published Commits (Recent Chain on `origin/main`)
 
-## 2. Task 1 — Investigation of Published Commits (`979411d`, `48e1a73`, `c832246`, plus `e050851`)
-
-Read-only `git show --stat --format=fuller` and `git reflog` inspection across recent commits on `origin/main`:
-
-| Commit | Timestamp (`+0530`) | Author / Committer | Message | Files & Change Summary |
+| Commit | Timestamp (`+0530`) | Author Identity | Commit Message | Already Published Scope |
 | :--- | :---: | :--- | :--- | :--- |
-| **`979411d`** | `2026-12-17 22:58:36` | `<GIT_AUTHOR_IDENTITY>` | `Update current` | **`76` files** (`+5064 / -684`): Step 1D–6B backend RAG/multilingual (`multilingual.py`, `llm_service.py`, `retriever.py`, `rag_pipeline.py`, `email_service.py`, `85`-case dataset), frontend UI/UX & human formatting, and initial documentation cleanup. |
-| **`48e1a73`** | `2026-12-17 23:07:47` | `<GIT_AUTHOR_IDENTITY>` | `Update frontend` | **`2` files** (`+117 / -214`): Step 6B Part 3 Task 2 dependency cleanup in [package.json](../../../frontend/package.json) and [package-lock.json](../../../frontend/package-lock.json). |
-| **`c832246`** | `2026-12-17 23:12:00` | `<GIT_AUTHOR_IDENTITY>` | `Update` | **`2` files** (`+104 / -1`): Added [STEP6B_DOCUMENTATION_DEPENDENCY_CLEANUP_REPORT.md](./STEP6B_DOCUMENTATION_DEPENDENCY_CLEANUP_REPORT.md) and normalized trailing newline in `frontend/package.json`. |
-| **`e050851`** | `2026-12-17 23:15:53` | `<GIT_AUTHOR_IDENTITY>` | `Update doc` | **`2` files** (`+81 / -1`): Added Task 1 [FINAL_GITHUB_RELEASE_MANIFEST.md](./FINAL_GITHUB_RELEASE_MANIFEST.md) and committed line-56 formatting edit in `STEP6B_DOCUMENTATION_DEPENDENCY_CLEANUP_REPORT.md`. |
-
-- **Evidence on Commit/Push Origin (No Speculation):**
-  - `git reflog` records sequential local `commit:` entries under the configured local Git identity at `22:58:36`, `23:07:47`, `23:12:00`, and `23:15:53`, immediately after Part 3 Tasks 1, 2, 4 and Part 4 Task 1 completed.
-  - This AI assistant session executed **zero** `git commit` or `git push` commands. Evidence indicates the commits and pushes occurred outside agent tool calls; operator intent cannot be determined from repository metadata alone.
+| **`c9619f9`** *(new)* | `2026-12-17 23:31:01` | `<GIT_AUTHOR_IDENTITY>` | `Update report` | **`24` files** (`+118 / -111`): All Task 2B documentation privacy & path sanitizations committed cleanly. |
+| **`e1f47bb`** *(new)* | `2026-12-17 23:22:21` | `<GIT_AUTHOR_IDENTITY>` | `Update again doc` | **`1` file** (`+56 / -51`): Task 2 update to `FINAL_GITHUB_RELEASE_MANIFEST.md`. |
+| **`e050851`** | `2026-12-17 23:15:53` | `<GIT_AUTHOR_IDENTITY>` | `Update doc` | **`2` files**: Initial Task 1 manifest + line-56 polish in `STEP6B_DOCUMENTATION_DEPENDENCY_CLEANUP_REPORT.md`. |
+| **`c832246`** | `2026-12-17 23:12:00` | `<GIT_AUTHOR_IDENTITY>` | `Update` | **`2` files**: Added `STEP6B_DOCUMENTATION_DEPENDENCY_CLEANUP_REPORT.md` + `frontend/package.json` newline. |
+| **`48e1a73`** | `2026-12-17 23:07:47` | `<GIT_AUTHOR_IDENTITY>` | `Update frontend` | **`2` files**: Step 6B Part 3 Task 2 `frontend/package.json` & `package-lock.json` cleanup. |
+| **`979411d`** | `2026-12-17 22:58:36` | `<GIT_AUTHOR_IDENTITY>` | `Update current` | **`76` files**: Step 1D–6B backend multilingual RAG, frontend UI/UX, and documentation cleanup. |
 
 ---
 
-## 3. Classification of Tracked Repository & Excluded Artifacts (`212` Tracked + `26` Ignored)
+## 2. Pending vs Excluded File Inventory & `.gitignore` Rule Verification
 
-### A. Tracked Repository Files (`212` Total)
-- **Application source (`103`):** FastAPI `backend/app/*`, `backend/scripts/*`, KB PDF `The_Grandora_Hotel_Knowledge_Base.pdf`, `frontend/index.html`, `frontend/server.ts`, `frontend/server/knowledgeBase.ts`, `frontend/public/*`, `frontend/src/*`.
-- **Automated tests (`36`):** `backend/tests/*` (`21` files incl. `rag_eval_dataset.json`, `test_*.py`) + `frontend/src/test/*` (`15` files).
-- **Documentation (`53`):** [README.md](../../../README.md), [backend/README.md](../../../backend/README.md), [docs/README.md](../../README.md), `docs/architecture/*` (`2`), `docs/guides/*` (`4`), `docs/management/*` (`1`), `docs/reports/**/*` (`43`).
-- **Configuration (`16`):** `.github/workflows/ci.yml`, `.gitignore`, `backend/.gitignore`, `frontend/.gitignore`, `backend/.dockerignore`, `frontend/.dockerignore`, `backend/.env.example`, `frontend/.env.example`, Dockerfiles, `docker-compose.yml`, TS/Vite/Vitest configs, `.gitkeep`.
-- **Dependency manifest (`4`):** `backend/requirements.txt`, `backend/requirements-ml.txt`, `frontend/package.json`, `frontend/package-lock.json`.
+### A. Pending Documentation Changes (`1` File Only)
+- `M docs/reports/development/FINAL_GITHUB_RELEASE_MANIFEST.md` — **Documentation** (`0` application source, test, configuration, dependency, or database modifications).
 
-### B. Excluded & Ignored Local Artifacts (`26` Entries — Strictly Excluded from Git)
-- **Sensitive or excluded files:** `backend/.env`, `frontend/.env`, `.github/modernize/.runtime/agent-hooks/*` (`5` hook files ignored by local `.gitignore`).
-- **Private runtime data:** `backend/data/` (`grandora.db` + `backups/` [`6` snapshot files + legacy `pre_phase3/`]), `backend/vector_store/` (`grandora_embeddings.npy`, `grandora_index.json`, `store_info.json`).
-- **Generated artifacts:** `.pytest_cache/`, `backend/.pytest_cache/`, `10` `__pycache__/` dirs, `frontend/dist/`, `frontend/dist-server/`, `frontend/node_modules/`.
+### B. Excluded Private & Runtime Artifacts (`26` Ignored Entries Verified via `git check-ignore -v`)
 
----
+| Local Path / Pattern | Classification | Verified Ignore Rule |
+| :--- | :--- | :--- |
+| `.env` | Sensitive / Excluded | `.gitignore:18:**/.env` |
+| `backend/.env` | Sensitive / Excluded | `backend/.gitignore:34:.env` |
+| `frontend/.env` | Sensitive / Excluded | `frontend/.gitignore:18:.env` |
+| `backend/data/grandora.db` | Private runtime data | `backend/.gitignore:57:data/` |
+| `backend/data/backups/**` (`pre_phase3/`, `6` DB snapshots) | Private runtime data | `backend/.gitignore:57:data/` |
+| `backend/vector_store/grandora_embeddings.npy` | Private runtime data | `backend/.gitignore:60:vector_store/*.npy` |
+| `backend/vector_store/grandora_index.json`, `store_info.json` | Private runtime data | `backend/.gitignore:61:vector_store/*.json` |
+| `frontend/dist/`, `frontend/dist-server/` | Generated artifact | `frontend/.gitignore:6–7` |
+| `frontend/node_modules/` | Generated artifact | `frontend/.gitignore:2:node_modules/` |
+| `.pytest_cache/`, `backend/.pytest_cache/`, `10` `__pycache__/` dirs | Generated artifact | `.gitignore:30`, `backend/.gitignore:3,68` |
+| `.github/modernize/.runtime/agent-hooks/*` (`5` hook files) | Excluded tooling hook | `.github/modernize/.runtime/agent-hooks/.gitignore:1:*` |
 
-## 4. Task 2 & Task 2B — Security Scan & Documentation Privacy Remediation
-
-### A. Task 2B Remediation Results (`24` Documentation Files Sanitized in Working Tree)
-- **Machine-Specific Chrome & Windows Paths Replaced:** Sanitized Chrome DevTools path in [HOTEL_WEBSITE_COMPLETION_REPORT.md](./HOTEL_WEBSITE_COMPLETION_REPORT.md#L99) (`<LOCAL_CHROME_USER_DATA_DIR>/DevToolsActivePort`) and literal private workspace URI examples in [STEP6_FINAL_AUDIT_AND_RELEASE_READINESS_REPORT.md](../audit/STEP6_FINAL_AUDIT_AND_RELEASE_READINESS_REPORT.md#L44) (`<ABS_WORKSPACE_FILE_URI>`).
-- **Test Guest Names, Accounts & Inquiry References Anonymized:** Replaced live test guest name with `<VERIFIED_GUEST_NAME>` in [LIVE_SMTP_EMAIL_DELIVERY_REPORT.md](../testing/LIVE_SMTP_EMAIL_DELIVERY_REPORT.md#L24), local Git email with `<GIT_AUTHOR_EMAIL>`, and test/historical live inquiry references with consistent labels `<HISTORICAL_INQUIRY_REF>` and `<VERIFIED_TEST_INQUIRY_REF>` across all `8` referencing audit/test reports while keeping all test counts, statuses, dates, and technical metrics intact.
-- **Backup Snapshot Filenames & Ephemeral Task IDs Scrubbed:** Replaced timestamped local DB/JSON backup filenames (`<BACKUP_SNAPSHOT>`, `<PRE_RESTORE_SNAPSHOT>`, `<LEGACY_JSON_BACKUP>`), internal daemon task IDs (`<LOCAL_TASK_ID>`), and scratch path labels (`<SCRATCH_DIR>/`).
-- **Public Configuration & Synthetic Test Fixtures Retained Intentionally:** Preserved `thegrandorahotel@gmail.com`, `9692229676`, `thegrandorahotel.com`, public Supabase JWKS host `jdhgylaxvtgycftitoxn.supabase.co`, `General Manager: Ritesh Kumar Panda` in [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md), synthetic unit-test `sb_secret_*` / `eyJ...` / `GRD-XXXXXX` stubs, and `example.*` / `.test` test data.
-- **Post-Sanitization Scan (`audit_docs_privacy.py` across all `53` tracked `.md` files):**
-  - Residual machine paths, local URIs, real guest names/emails, real UUIDs, inquiry IDs, and local backup filenames: **`0`** (only allowed public hotel management record in `HOTEL_MANAGEMENT_APPROVAL.md`).
-  - Internal Markdown link validation: **`268 / 268` links resolve (`0` broken)**.
-
-### B. Security Comparison Matrix (`Working Tree` vs `origin/main` History)
-
-| Category | Current Working Tree (`212` Files) | Reachable `origin/main` History (`11` Commits) | Notes |
-| :--- | :---: | :---: | :--- |
-| **API Keys, `SMTP_PASSWORD`, OpenAI/Grok/GitHub** | **Clean (`0`)** | **Clean (`0`)** | Zero live `AIza*`, `sk-*`, `xai-*`, `ghp_*`, or real SMTP passwords |
-| **Supabase Secret / Publishable Keys & JWTs** | **Synthetic Only (`9` test lines)** | **Synthetic Only** | Only mock test fixtures inside `test_admin_provisioning.py`, `test_security_hardening.py`, and `test_audit_health_step6d.py` |
-| **`.env`, `.db`, `.bak`, Bundles, Browser State** | **Clean (`0`)** | **Clean (`0`)** | `FORBIDDEN_REACHABLE_PATHS: []`; legacy `05f74ff`/`e4c066c` unreachable (`exit 1`) |
-| **Personal Test Emails, Names, Paths, Refs** | **Clean (`0`)** | **Present in prior diffs (`2efb9bd`, `5d83d24`, `979411d`)** | Scrubbed in working tree; still present inside prior snapshot/deletion diffs on `origin/main` |
+*(Confirmed legacy commits `05f74ff` & `e4c066c` remain unreachable from `origin/main` and `HEAD`, and `0` `.bundle` files exist inside the workspace.)*
 
 ---
 
-## 5. Proposed History-Sanitization Plan (DO NOT EXECUTE WITHOUT OWNER APPROVAL)
+## 3. Explicit File-Level Commit Plan (Pending Owner Approval Only)
 
-Because commits `2efb9bd`, `5d83d24`, `979411d`, and `e050851` are already pushed to `origin/main`, their historical diffs still expose scrubbed test Gmail addresses (`ADMIN_DASHBOARD_ERROR_RESOLUTION_REPORT.md`, `FINAL_LIVE_INTEGRATION_REPORT.md`), test inquiry references/names (`LIVE_SMTP_EMAIL_DELIVERY_REPORT.md`, etc.), conversation UUIDs, and developer workspace paths (`SECURITY_REMEDIATION_COMPLETION_REPORT.md`, `HOTEL_WEBSITE_COMPLETION_REPORT.md`). **Zero credentials or `.env`/`.db` files are affected**, so rewriting history is optional unless strict non-credential PII removal from public commit diffs is desired.
+Since all code, dependency, and Task 2B documentation cleanups are already published at `c9619f9`, only **one commit** of **`1` documentation file** remains:
 
-If you explicitly authorize cleaning `origin/main` history later:
+1. **Included File (`1`):** `docs/reports/development/FINAL_GITHUB_RELEASE_MANIFEST.md` *(Documentation)*
+2. **Excluded Files (`26` entries):** Keep all `.env`, `backend/data/`, `backend/vector_store/*`, `dist*`, `node_modules/`, Python caches, and `.github/modernize/` entries strictly excluded.
+3. **Proposed Commit Message & Commands (Do Not Execute Without Approval):**
+   ```powershell
+   git add docs/reports/development/FINAL_GITHUB_RELEASE_MANIFEST.md
+   git commit -m "docs(release): finalize GitHub release manifest and history sanitization plan"
+   git push origin main
+   ```
 
-1. **Create Verified Local Backup Outside Workspace:** Bundle all current branches/refs and copy `backend/.env`, `frontend/.env`, `backend/data/`, and `backend/vector_store/` offline before touching Git history.
-2. **Stage & Commit Task 2B Clean State:** Commit the `24` sanitized documentation files on top of `HEAD` (`e050851`) first so the working tree is clean (`0` dirty files).
-3. **Rewrite Reachable `origin/main` Snapshots Safely:** Run `git-filter-repo` with a `--replace-text` rules file in an **isolated fresh clone** to replace historical literal strings (test Gmail addresses, test guest name, inquiry references, conversation UUIDs, Chrome/workspace paths, and timestamped backup filenames) across all `11` commits, leaving zero secrets/PII in any commit diff, followed by `git fsck --full` and full pytest/vitest verification (`127` backend + `79` frontend).
-4. **Controlled Publication (`--force-with-lease` Only):** Verify live `git ls-remote origin refs/heads/main` matches the expected SHA before pushing with `git push --force-with-lease=refs/heads/main:<EXPECTED_REMOTE_SHA> origin main`, then resynchronize the local workspace clone cleanly preserving all `.gitignore`-excluded runtime assets.
+---
+
+## 4. Proposed Separate Git History Sanitization Plan (Pending Owner Approval Only)
+
+Commits prior to `c9619f9` on `origin/main` (`2efb9bd`, `5d83d24`, `979411d`, `e050851`, `e1f47bb`) retain historical diff strings scrubbed forward in `c9619f9` (test Gmail addresses, test guest name, inquiry references, conversation UUIDs, Chrome/workspace paths, and timestamped backup filenames). **Zero API keys, passwords, `.env` files, or SQLite DBs exist in `origin/main`.** Rewriting history is therefore optional and strictly requires explicit owner approval:
+
+1. **Pre-Rewrite Backup & Rollback Anchor:**
+   - Record remote rollback SHA (`git ls-remote origin refs/heads/main`) and create an offline Git bundle outside the workspace (`<OFFLINE_BACKUP_DIR>/grandora-pre-rewrite.bundle --all`) plus offline copies of `backend/.env`, `frontend/.env`, `backend/data/`, and `backend/vector_store/`.
+2. **Commit Clean `HEAD` & Clone Isolated Workspace:**
+   - Ensure the pending Task 3 manifest edit is committed first (`clean` working tree), then clone the repository into an isolated scratch folder outside `<WORKSPACE_ROOT>`.
+3. **Targeted `git-filter-repo` Rewrite (`--replace-text`):**
+   - Supply a non-tracked literal replacement file mapping only the historical test Gmail addresses, test guest name, inquiry references, conversation UUIDs, developer paths, and backup snapshot filenames across all reachable commits (`13` commits), then run `git reflog expire --expire=now --all` and `git gc --prune=now --aggressive` in the isolated clone.
+4. **Source Parity, Secret Scan & Regression Verification:**
+   - **Source Parity Check:** Run `git diff <PRE_REWRITE_HEAD_TREE> <FILTERED_HEAD_TREE> -- . ":!docs/"` to prove **zero byte changes** across all `103` application source files, `36` test files, `16` config files, and `4` dependency manifests (and confirm `git diff` across `docs/` matches only intended literal replacements if any diff remains vs `c9619f9`).
+   - **Security Scan & Integrity:** Run `git fsck --full`, verify `FORBIDDEN_REACHABLE_PATHS == []`, and run the history scanner confirming **`0` secrets and `0` residual private identifiers** across every commit in rewritten history.
+   - **Automated Tests:** Execute `python -m pytest backend/tests/ -q` (`127/127`) and frontend `lint`/`test`/`build` (`79/79`) inside the isolated clone.
+5. **Controlled Publication & Workspace Sync:**
+   - Verify remote `refs/heads/main` still equals the recorded `<PRE_REWRITE_REMOTE_SHA>`, push only via `git push --force-with-lease=refs/heads/main:<PRE_REWRITE_REMOTE_SHA> origin main`, and reset the local workspace to match `origin/main` while preserving all `.gitignore`-excluded runtime assets (`backend/.env`, `frontend/.env`, `backend/data/`, `backend/vector_store/`). *(If verification fails at any step, abort without pushing and restore from the offline bundle.)*
+
+---
+
+## 5. Remaining Security, Privacy & Production Blockers
+
+| Category | Item & Status | Owner Action Required |
+| :--- | :--- | :--- |
+| **Privacy (Git History)** | Historical diffs in commits `2efb9bd`–`e1f47bb` on `origin/main` retain scrubbed test emails, guest name, inquiry refs, conversation UUIDs, and dev paths (`0` live credentials). | Decide whether to leave non-secret historical diffs intact or authorize the Section 4 isolated `git-filter-repo` rewrite. |
+| **Pending Manifest Commit** | `FINAL_GITHUB_RELEASE_MANIFEST.md` modified in working tree (`1` file). | Review and approve Section 3 commit & push (`c9619f9` -> clean `main`). |
+| **Security & Production Env** | Docker/CI configs validated; production deployment not executed yet. | Deploy behind HTTPS reverse proxy (`proxy_buffering off;` on `/api/chat/stream`), build with `docker compose --env-file ./frontend/.env up -d --build`, enforce `ENVIRONMENT=production`, `DEBUG=false`, `REQUIRE_API_KEY=true`, non-wildcard HTTPS `CORS_ORIGINS`, `TRUST_PROXY=true`, and add production HTTPS redirects in Supabase Auth. |
+| **Operational Backups** | Host-level recurring volume backups not scheduled. | Configure external scheduled backups for `grandora_data` and `grandora_vector_store` Docker volumes. |
+| **Management Sign-Off** | Legal pages (`/privacy-policy`, `/terms`, `/inquiry-policy`) and KB notes carry `DRAFT`. | Review and finalize items listed in [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md). |
+| **Optional Live UAT** | Automated/mocked guest portals (`79` frontend tests) & Step 4B email templates pass; live interactive self-signup/email-change/cross-tab-logout & live inbox check of Step 4B templates unexecuted per non-send rule. | Run manual guest UAT checklist and optionally authorize one disposable live email-template test if needed. |
+
+---
+
+## 6. Actions Requiring Explicit Owner Approval
+
+1. **Approve Section 3 Commit & Push** of [FINAL_GITHUB_RELEASE_MANIFEST.md](./FINAL_GITHUB_RELEASE_MANIFEST.md) to `origin/main`.
+2. **Decide on Section 4 History Rewrite:** Confirm *Leave historical `origin/main` diffs intact* **or** authorize executing the isolated `git-filter-repo` + `--force-with-lease` sanitization plan.
+3. **Production Cutover & Management Approval:** Sign off on [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md) and configure production TLS/Supabase/backup settings before launch.

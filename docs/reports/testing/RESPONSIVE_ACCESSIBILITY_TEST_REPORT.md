@@ -50,3 +50,15 @@ Measured relative luminance ratios across palette pairs before and after Step 4B
 
 ### Honest Scope Note
 - Targeted automated keyboard/layout/contrast measurements support WCAG 2.2 AA compliance across tested controls, forms, modals, and responsive viewports; a full assistive-technology screen-reader walkthrough (NVDA/JAWS/VoiceOver) was not performed in this environment, so full certification-level WCAG 2.2 conformance is not claimed beyond the verified automated and Playwright browser evidence.
+
+---
+
+## 4. Step 6B Part 5 Task 3A Re-Verification (`2026-12-18`)
+
+- **53-Case Responsive Layout Re-Run (`responsive_audit.mjs`):** `53 / 53` passed across `320px`, `375px`, `390px`, `414px`, `768px`, `1024px`, `1280px`, `1440px`, and `1920px` against live `http://127.0.0.1:3000` (`0` horizontal overflow cases, `0` clipped `h1`–`h3` headings, `0` console errors, `0` page errors, `0` undersized standalone icon buttons).
+- **Extended Functional, Multilingual & Focus Verification (`part5_uiux_extra.mjs`):**
+  - **Public Hotel Website:** Navigation, Room Cards (`#rooms`), Dining (`#dining`), Gallery (`#gallery`), and Inquiry Form (`#contact`) rendered with `19 / 19` images loaded (`brokenImages: []`) and inquiry validation blocking empty submissions (`#inquiry-fullName-error`).
+  - **Routes & Auth:** `/login`, `/register`, `/privacy-policy`, `/admin/login`, and `/dashboard` (`320px`, `1280px`) verified at `0px` horizontal overflow.
+  - **AI Assistant Drawer & Multilingual Rendering:** Rendered Hindi Devanagari (`लक्ज़री सुइट`, `8,000`) and Odia script (`ଏକ୍ସଟ୍ରା ବେଡ୍`, `800`) inside `[role="dialog"][aria-label="Digital Assistant"]` at `overflowX: 0`.
+  - **Keyboard Navigation, Focus Trap & Escape:** Verified `ArrowRight` policy tab switching, `Tab` focus trapping inside Room Details Modal (`staysInRoomModal: true`, focus restored on `Escape`), AI Assistant Drawer (`staysInAiDrawer: true`, closed on `Escape`), and Admin Confirmation `alertdialog` (`staysInConfirm: true`, closed on `Escape`).
+  - **Live Computed Contrast & Network Health:** Measured `#rooms h2` (`11.48:1`), `Submit Inquiry` CTA (`5.01:1`), and footer text (`10.32:1`) on live DOM; recorded `0` console errors, `0` page errors, `0` failed requests, and `0` HTTP `>= 400` responses across public, guest, and all 6 admin sections (`Inquiries`, `AI Feedback`, `Analytics`, `Knowledge Base`, `Audit Logs`, `System Health`).

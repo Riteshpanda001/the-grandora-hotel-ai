@@ -187,3 +187,30 @@ Verified through existing & updated automated unit/integration tests (no live up
 ## 10. Optional Owner Approval Request (Live Email Template Verification)
 
 Per Step 5 non-mutation rules, **no live emails were sent** (`notification_dispatches` stayed at `4`). The Step 4B redesigned HTML/text email templates are verified via `test_step4b_professional_email_templates_human_formatting_and_empty_notes_fallback`. If you would like live inbox rendering verified with the Step 4B templates (Guest Acknowledgement, Admin New Inquiry Alert, and Guest Status Update), please reply confirming permission to send one controlled test inquiry and clean up the temporary inquiry record afterward, or confirm if `<HISTORICAL_INQUIRY_REF>` should be restored to `Confirmed`.
+
+---
+
+## 11. Step 6B Part 5 Task 3B Final Live Integration Re-Verification (`2026-12-18`)
+
+Executed completely unmocked live HTTP checks (`part5_task3b_live_e2e.py`) against running `http://127.0.0.1:3000` (Express/Vite gateway), `http://127.0.0.1:8000` (FastAPI backend), and live Supabase JWKS + Gemini endpoints without modifying source code, configuration, credentials, inquiries, dispatches, or audit logs.
+
+### 11.1 Live Unmocked Verification Results (`41 / 41` Passed, `0` Failed)
+
+| Probe Group | Count | HTTP Statuses | Observed Latency Range | Verified Behavior |
+| :--- | :---: | :---: | :---: | :--- |
+| Frontend & Legal Routes (`/`, `/privacy-policy`, `/terms`, `/inquiry-policy`) | `4 / 4` | `200` | `7.72ms` – `30.14ms` | Served SPA HTML (`<div id="root">`) with `X-Content-Type-Options: nosniff` |
+| Backend `/api/health` & `/api/ready` (`:8000`) | `2 / 2` | `200` | `9.97ms` – `17.15ms` | `status="healthy"`, `ready=true`, `database_connected=true`, `schema_version=7`, `indexed_chunks=45` |
+| Express Gateway Health & FastAPI Proxy (`/api/health`, `/api/ready`, `/api/hotel-info`) | `3 / 3` | `200` | `14.55ms` – `42.68ms` | `ok=true`, upstream FastAPI `healthy`, hotel metadata proxied cleanly |
+| Supabase JWKS & Auth Config | `1 / 1` | `200` | `424.58ms` | `keys_count=1`, `algs=["ES256"]`, `SUPABASE_JWT_AUDIENCE="authenticated"`, `REQUIRE_API_KEY=true` |
+| Live AI Chat & Follow-Up Context (`POST /api/chat`) | `2 / 2` | `200` | `58.61ms` (cached) / `1436.84ms` (live) | Returned `grandora_chat_secret` `HttpOnly` cookie, citations `[3, 4, 8]` / `[4, 7, 8]`, preserved `session_id`, answered Executive Suite rate (`INR 6,000`) + follow-up Wi-Fi/mini-fridge context (`Google Gemini (gemini-3.5-flash-lite)`). *(Note: an earlier live uncached Turn 1 took `10207.27ms`, and an earlier Deluxe Room follow-up `"How many guests can stay in it?"` honestly declined without hallucinating because Page 3's capacity table numbers span a separate chunk.)* |
+| Live SSE Streaming (`POST /api/chat/stream`) | `1 / 1` | `200` | `1472.55ms` | `text/event-stream; charset=utf-8`, emitted `meta`, `sources` (`[3, 5, 7]`), `2` `token` frames, `done` metadata (`model_used="Google Gemini (gemini-3.5-flash-lite)"`), and `[DONE]` |
+| Session History, Isolation, Cleanup & Tombstone Block | `8 / 8` | `200`, `204`, `403`, `410` | `11.98ms` – `51.17ms` | Owner retrieved `4` messages & listed own session (`200`); wrong-cookie read/delete rejected (`403`); synthetic sessions deleted (`204` -> `GET /api/chat/history/{sid}` returned `200 []`, `POST /api/chat` tombstone reuse blocked with `410 Gone`) |
+| Unauthorized APIs, Key Auth, Forged JWT & CSRF | `15 / 15` | `401`, `403` | `1.64ms` – `32.94ms` | Direct `:8000` rejected missing/bad `X-API-Key` (`401`/`403`); unauthenticated guest/admin APIs & `POST /api/health/knowledge/reindex` returned `401`; forged `HS256` JWT returned `401`; mismatched `Origin` with cookie rejected (`403`) |
+| Unknown API Route JSON `404` (`:3000` & `:8000`) | `2 / 2` | `404` | `2.22ms` – `16.25ms` | Both returned structured `application/json` `404` rather than SPA HTML fallback |
+| Runtime DB Non-Test Record Preservation | `1 / 1` | `200` | — | Preserved `inquiries=2`, `notification_dispatches=4`, `audit_logs=23`, `active_chat_sessions=4`; synthetic Task 3B sessions soft-deleted (`soft_deleted_chat_sessions: 5 -> 7`) |
+
+### 11.2 Scope Separation: Live vs. Mocked vs. Deferred Manual UAT
+
+- **Live Unmocked Evidence:** All `41` Task 3B HTTP/SSE/JWKS/security checks above, plus Task 2's `6/6` live multilingual Gemini queries and Task 3A's public website/image checks on `:3000`.
+- **Mocked / Isolated DB Evidence:** Task 3A's authenticated Playwright `/dashboard` and `/admin` views used mocked session interceptors (`53/53` + extended checks passed); Part 5 Task 1's `127/127` backend `pytest` write-based inquiry/audit/email/DB tests ran against isolated temporary SQLite databases.
+- **Deferred Manual UAT (Excluded by Automated Safety Rules):** Creating/modifying Supabase accounts, changing guest/admin passwords interactively, submitting real guest inquiries, sending live SMTP emails, and assistive-technology screen-reader walkthroughs (interactive live SMTP delivery & inquiry tracking were previously verified by the owner in Step 2D).

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Calculator, X, MessageSquareText } from 'lucide-react';
 import type { RoomCategory } from '../../types/hotel.ts';
 import { ResilientImage } from '../common/ResilientImage.tsx';
+import { useFocusTrap } from '../../hooks/useFocusTrap.ts';
 
 interface RoomsSectionProps {
   rooms: RoomCategory[];
@@ -16,12 +17,24 @@ export function RoomsSection({
 }: RoomsSectionProps) {
   const [nights, setNights] = useState<number>(2);
   const [selectedRoom, setSelectedRoom] = useState<RoomCategory | null>(null);
+  const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const modalContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useFocusTrap(Boolean(selectedRoom), modalContainerRef);
+
+  const closeRoomModal = () => {
+    setSelectedRoom(null);
+    requestAnimationFrame(() => lastTriggerRef.current?.focus());
+  };
 
   useEffect(() => {
     if (!selectedRoom) return;
+    closeButtonRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSelectedRoom(null);
+        requestAnimationFrame(() => lastTriggerRef.current?.focus());
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -41,7 +54,7 @@ export function RoomsSection({
         {/* Section header + Stay Estimator */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 border-b border-[#C9D1DC]">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#B08D57]">
+            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#8A6A35]">
               Rooms &amp; Accommodation
             </p>
             <h2 className="mt-3 font-serif text-3xl sm:text-4xl font-semibold text-[#1F3A5F]">
@@ -113,7 +126,7 @@ export function RoomsSection({
                       <h3 className="font-serif text-2xl font-semibold text-[#1F3A5F]">
                         {room.name}
                       </h3>
-                      <p className="mt-1 text-xs text-[#B08D57] font-medium tracking-wide uppercase">
+                      <p className="mt-1 text-xs text-[#8A6A35] font-medium tracking-wide uppercase">
                         {room.area} · {room.bedConfiguration}
                       </p>
                     </div>
@@ -157,7 +170,10 @@ export function RoomsSection({
                 <div className="p-6 pt-0 flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setSelectedRoom(room)}
+                    onClick={(e) => {
+                      lastTriggerRef.current = e.currentTarget;
+                      setSelectedRoom(room);
+                    }}
                     className="flex-1 py-2.5 px-3 rounded-md border border-[#1F3A5F] text-xs font-semibold text-[#1F3A5F] hover:bg-[#1F3A5F] hover:text-white transition-colors cursor-pointer text-center"
                   >
                     View Details
@@ -165,7 +181,7 @@ export function RoomsSection({
                   <button
                     type="button"
                     onClick={() => onInquireRoom(room.id)}
-                    className="flex-1 py-2.5 px-3 rounded-md bg-[#B08D57] text-xs font-semibold text-white hover:bg-[#9C7A47] transition-colors cursor-pointer text-center"
+                    className="flex-1 py-2.5 px-3 rounded-md bg-[#8A6A35] text-xs font-semibold text-white hover:bg-[#735628] transition-colors cursor-pointer text-center"
                   >
                     Inquire Room
                   </button>
@@ -182,10 +198,11 @@ export function RoomsSection({
             role="dialog"
             aria-modal="true"
             aria-labelledby="room-modal-title"
-            onClick={() => setSelectedRoom(null)}
+            onClick={closeRoomModal}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
           >
             <div
+              ref={modalContainerRef}
               onClick={(e) => e.stopPropagation()}
               className="bg-white border border-[#C9D1DC] rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl"
             >
@@ -194,13 +211,14 @@ export function RoomsSection({
                   <h3 id="room-modal-title" className="font-serif text-2xl sm:text-3xl font-semibold text-[#1F3A5F]">
                     {selectedRoom.name}
                   </h3>
-                  <p className="mt-1 text-sm text-[#B08D57] font-medium uppercase tracking-wide">
+                  <p className="mt-1 text-sm text-[#8A6A35] font-medium uppercase tracking-wide">
                     {selectedRoom.area} · {selectedRoom.bedConfiguration}
                   </p>
                 </div>
                 <button
+                  ref={closeButtonRef}
                   type="button"
-                  onClick={() => setSelectedRoom(null)}
+                  onClick={closeRoomModal}
                   aria-label="Close room details"
                   className="p-1.5 rounded-md text-[#4A5260] hover:text-[#1F3A5F] hover:bg-[#F3F5F8] transition-colors cursor-pointer"
                 >
@@ -218,7 +236,7 @@ export function RoomsSection({
               </div>
 
               <div className="mt-6">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#B08D57]">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#8A6A35]">
                   Room Overview
                 </h4>
                 <p className="mt-2 text-sm text-[#1B1F27] leading-relaxed">
@@ -227,7 +245,7 @@ export function RoomsSection({
               </div>
 
               <div className="mt-6 pt-5 border-t border-[#C9D1DC]">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#B08D57]">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#8A6A35]">
                   Documented Amenities
                 </h4>
                 <ul className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-[#4A5260]">
@@ -263,7 +281,7 @@ export function RoomsSection({
                     setSelectedRoom(null);
                     onOpenAi(`What are the exact amenities, rates, and occupancy for the ${selectedRoom.name}?`);
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#1F3A5F] text-xs font-semibold text-[#1F3A5F] hover:bg-[#F3F5F8]"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#1F3A5F] text-xs font-semibold text-[#1F3A5F] hover:bg-[#F3F5F8] transition-colors cursor-pointer"
                 >
                   <MessageSquareText className="w-3.5 h-3.5 text-[#B08D57]" />
                   <span>Ask AI About This Room</span>
@@ -275,7 +293,7 @@ export function RoomsSection({
                     setSelectedRoom(null);
                     onInquireRoom(rId);
                   }}
-                  className="px-5 py-2 rounded-md bg-[#B08D57] text-xs font-semibold text-white hover:bg-[#9C7A47]"
+                  className="px-5 py-2 rounded-md bg-[#8A6A35] text-xs font-semibold text-white hover:bg-[#735628] transition-colors cursor-pointer"
                 >
                   Inquire Now
                 </button>

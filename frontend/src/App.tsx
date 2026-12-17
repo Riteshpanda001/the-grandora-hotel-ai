@@ -225,6 +225,13 @@ function HotelLandingPage() {
 
   return (
     <div className="min-h-screen bg-white text-[#1B1F27] overflow-x-clip">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2 focus:rounded-md focus:bg-[#1F3A5F] focus:text-white focus:border focus:border-[#B08D57] focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       <Navbar
         activeSection={activeSection}
         onOpenAi={handleOpenAi}
@@ -232,7 +239,7 @@ function HotelLandingPage() {
         onOpenAuth={(view) => handleOpenAuth(view)}
       />
 
-      <main>
+      <main id="main-content">
         <HeroSection
           onExploreRooms={() => scrollToSection('#rooms')}
           onOpenAi={() => handleOpenAi()}

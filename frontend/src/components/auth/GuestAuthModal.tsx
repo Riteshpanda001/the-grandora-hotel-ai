@@ -20,6 +20,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
+import { useFocusTrap } from '../../hooks/useFocusTrap.ts';
 import {
   sanitizeRedirectTarget,
   validateGuestPassword,
@@ -104,6 +105,8 @@ export function GuestAuthModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
   const prevInitialViewRef = useRef<AuthView>(initialView);
+
+  useFocusTrap(isOpen, dialogRef);
 
   const clearPortalTimer = useCallback(() => {
     if (portalTimerRef.current !== null) {
@@ -814,7 +817,7 @@ export function GuestAuthModal({
                   <button
                     type="button"
                     onClick={() => switchView('forgot-password')}
-                    className="text-xs text-[#B08D57] hover:underline cursor-pointer"
+                    className="text-xs text-[#8A6A35] font-medium hover:underline cursor-pointer"
                   >
                     Forgot password?
                   </button>
@@ -857,7 +860,7 @@ export function GuestAuthModal({
                 <button
                   type="button"
                   onClick={() => switchView('signup')}
-                  className="text-[#B08D57] font-semibold hover:underline cursor-pointer ml-1"
+                  className="text-[#8A6A35] font-semibold hover:underline cursor-pointer ml-1"
                 >
                   Create an account
                 </button>
@@ -976,7 +979,7 @@ export function GuestAuthModal({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full mt-2 py-2.5 px-4 rounded-md bg-[#B08D57] hover:bg-[#9C7A47] text-white text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2"
+                className="w-full mt-2 py-2.5 px-4 rounded-md bg-[#8A6A35] hover:bg-[#735628] text-white text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>Create Guest Account</span>
@@ -1084,7 +1087,7 @@ export function GuestAuthModal({
                 <button
                   type="button"
                   onClick={() => switchView('signin')}
-                  className="text-[#B08D57] font-semibold hover:underline cursor-pointer ml-1"
+                  className="text-[#8A6A35] font-semibold hover:underline cursor-pointer ml-1"
                 >
                   Back to Sign In
                 </button>
@@ -1223,7 +1226,7 @@ export function GuestAuthModal({
                       setIsRecoveryMode(false);
                       switchView('signin');
                     }}
-                    className="text-xs text-[#B08D57] font-semibold hover:underline cursor-pointer"
+                    className="text-xs text-[#8A6A35] font-semibold hover:underline cursor-pointer"
                   >
                     Cancel &amp; Return to Sign In
                   </button>

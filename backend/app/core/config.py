@@ -71,7 +71,8 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o-mini"
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-flash-latest"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_FALLBACK_MODELS: List[str] = ["gemini-flash-lite-latest", "gemini-3-flash-preview"]
 
     # Embeddings
     EMBEDDING_PROVIDER: str = "local"  # "local", "openai", "gemini"
@@ -131,6 +132,25 @@ class Settings(BaseSettings):
         # Never combine wildcard '*' with allow_credentials=True
         filtered = [o for o in origins if o != "*"]
         return filtered if filtered else list(DEFAULT_CORS_ORIGINS)
+
+    @field_validator("GEMINI_FALLBACK_MODELS", mode="before")
+    @classmethod
+    def assemble_gemini_fallbacks(cls, v: Union[str, List[str]]) -> List[str]:
+        if isinstance(v, list):
+            return [str(item).strip() for item in v if str(item).strip()]
+        if isinstance(v, str):
+            raw = v.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
+                try:
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, list):
+                        return [str(item).strip() for item in parsed if str(item).strip()]
+                except Exception:
+                    return []
+            return [item.strip() for item in raw.split(",") if item.strip()]
+        return ["gemini-flash-lite-latest", "gemini-3-flash-preview"]
 
     @field_validator("TRUSTED_PROXIES", mode="before")
     @classmethod

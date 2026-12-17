@@ -34,12 +34,12 @@
 ## 2. Modified and Created Files
 
 ### Modified Files
-- [frontend/server.ts](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/server.ts) — Refactored into clean testable factory exports (`createGatewayApp`, `createServerApp`), added `GET /api/feedback/summary`, preserved multi-value query parameters (`GET /api/feedback`, `GET /api/inquiries`), added `/api/*` JSON `404`/`405` and JSON payload error middleware (`400`/`413`/`500`), separated upstream timeouts (`504`) from connection failures (`502`), reinforced cookie/CSRF origin checking (`verifyCookieCsrfOrigin`), and hardened SSE `flushHeaders()` + disconnect abort handling + partial-stream error signaling.
-- [frontend/src/test/setup.ts](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/test/setup.ts) — Guarded browser `Element` and `window` jsdom stubs cleanly so `@vitest-environment node` gateway integration tests run without modifying browser test behavior.
+- [frontend/server.ts](../../../frontend/server.ts) — Refactored into clean testable factory exports (`createGatewayApp`, `createServerApp`), added `GET /api/feedback/summary`, preserved multi-value query parameters (`GET /api/feedback`, `GET /api/inquiries`), added `/api/*` JSON `404`/`405` and JSON payload error middleware (`400`/`413`/`500`), separated upstream timeouts (`504`) from connection failures (`502`), reinforced cookie/CSRF origin checking (`verifyCookieCsrfOrigin`), and hardened SSE `flushHeaders()` + disconnect abort handling + partial-stream error signaling.
+- [frontend/src/test/setup.ts](../../../frontend/src/test/setup.ts) — Guarded browser `Element` and `window` jsdom stubs cleanly so `@vitest-environment node` gateway integration tests run without modifying browser test behavior.
 
 ### Created Files
-- [frontend/src/test/Gateway.test.ts](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/test/Gateway.test.ts) — Automated Express API Gateway integration test suite (`8` test suites covering all `18` Task 9 requirements).
-- [API_GATEWAY_REPORT.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/reports/development/API_GATEWAY_REPORT.md) — This report.
+- [frontend/src/test/Gateway.test.ts](../../../frontend/src/test/Gateway.test.ts) — Automated Express API Gateway integration test suite (`8` test suites covering all `18` Task 9 requirements).
+- [API_GATEWAY_REPORT.md](API_GATEWAY_REPORT.md) — This report.
 
 ---
 

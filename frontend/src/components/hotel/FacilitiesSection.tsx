@@ -28,7 +28,7 @@ export function FacilitiesSection({ facilities }: FacilitiesSectionProps) {
     <section id="facilities" className="py-20 lg:py-28 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#B08D57]">
+          <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#8A6A35]">
             Facilities &amp; Amenities
           </p>
           <h2 className="mt-3 font-serif text-3xl sm:text-4xl font-semibold text-[#1F3A5F]">
@@ -50,7 +50,7 @@ export function FacilitiesSection({ facilities }: FacilitiesSectionProps) {
             />
           </div>
           <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B08D57]">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8A6A35]">
               Guest Recreation
             </p>
             <h3 className="mt-2 font-serif text-2xl font-semibold text-[#1F3A5F]">

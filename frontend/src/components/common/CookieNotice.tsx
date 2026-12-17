@@ -61,7 +61,7 @@ export function CookieNotice() {
           type="button"
           onClick={handleDismiss}
           aria-label="Dismiss notice"
-          className="text-white/60 hover:text-white p-0.5 cursor-pointer"
+          className="text-white/70 hover:text-white p-1.5 rounded-md cursor-pointer shrink-0"
         >
           <X className="w-4 h-4" />
         </button>

@@ -22,7 +22,7 @@
 
 | Method | Path | Auth Required | Notes |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/chat` | Optional JWT or `grandora_chat_secret` cookie | Rate-limited (`X-RateLimit-*`); issues `grandora_chat_secret` cookie on new anonymous sessions; validates `preferred_language` allowlist; `410` on deleted/expired sessions |
+| `POST` | `/api/chat` | Optional JWT or `grandora_chat_secret` cookie | Rate-limited (`X-RateLimit-*`); issues `grandora_chat_secret` cookie on new anonymous sessions; validates `preferred_language` allowlist (`English`, `Hindi`, `Odia`); normalizes Devanagari/Odia retrieval queries safely; `410` on deleted/expired sessions |
 | `POST` | `/api/chat/stream` | Optional JWT or `grandora_chat_secret` cookie | Zero-buffering SSE (`meta`, `sources`, `chunk`, `done`, `error`); disconnection cancels upstream generation cleanly |
 | `GET` | `/api/chat/sessions` | JWT **or** `grandora_chat_secret` cookie (`401` if neither) | Paginated (`limit`, `offset`, `X-Total-Count`) summaries for owner only |
 | `GET` | `/api/chat/history/{sessionId}` | Owner JWT **or** matching `grandora_chat_secret` cookie (`401`/`403`/`410`) | Restores persisted messages and source citations |

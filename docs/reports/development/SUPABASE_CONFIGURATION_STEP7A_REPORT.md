@@ -8,7 +8,7 @@
 
 ## 1. Root Cause & Fix for Missing `SUPABASE_SECRET_KEY`
 
-- **Root Cause:** Inspecting `d:\PROJECTS\The Grandora Hotel\backend\.env` confirmed `Settings.model_config["env_file"]` correctly targeted `backend/.env` with zero BOM, zero duplicate keys, and zero stray `.env` files elsewhere. However, the `sb_secret_...` key (41 characters) had been placed on **line 14 (`SECRET_KEY=...`)** rather than under the `# Supabase Auth & JWKS Verification` section (`SUPABASE_SECRET_KEY=...`). Consequently, `Settings.SUPABASE_SECRET_KEY` and `manage_admin.resolve_admin_credentials()` saw an empty string.
+- **Root Cause:** Inspecting `backend/.env` confirmed `Settings.model_config["env_file"]` correctly targeted `backend/.env` with zero BOM, zero duplicate keys, and zero stray `.env` files elsewhere. However, the `sb_secret_...` key (41 characters) had been placed on **line 14 (`SECRET_KEY=...`)** rather than under the `# Supabase Auth & JWKS Verification` section (`SUPABASE_SECRET_KEY=...`). Consequently, `Settings.SUPABASE_SECRET_KEY` and `manage_admin.resolve_admin_credentials()` saw an empty string.
 - **Fix Applied (No Secrets Printed or Exposed):**
   - Moved the exact `sb_secret_...` key from `SECRET_KEY=` into `SUPABASE_SECRET_KEY=` at the bottom of `backend/.env`.
   - Generated a fresh cryptographic 256-bit application secret (`secrets.token_urlsafe(32)`) for `SECRET_KEY=` at line 14 so FastAPI application secret and Supabase privileged key are cleanly separated.

@@ -16,7 +16,7 @@ export function DiningSection({ venues, onOpenAi }: DiningSectionProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 border-b border-[#C9D1DC]">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#B08D57]">
+            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#8A6A35]">
               Dining &amp; Culinary Services
             </p>
             <h2 className="mt-3 font-serif text-3xl sm:text-4xl font-semibold text-[#1F3A5F]">
@@ -54,7 +54,7 @@ export function DiningSection({ venues, onOpenAi }: DiningSectionProps) {
 
             <div className="lg:col-span-6 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#B08D57]">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8A6A35]">
                   {signatureVenue.type}
                 </p>
                 <h3 className="mt-2 font-serif text-2xl sm:text-3xl font-semibold text-[#1F3A5F]">
@@ -75,10 +75,10 @@ export function DiningSection({ venues, onOpenAi }: DiningSectionProps) {
                     {signatureVenue.timings.map((timing) => (
                       <div
                         key={timing.service}
-                        className="py-2 flex items-center justify-between gap-4 text-sm"
+                        className="py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm"
                       >
                         <dt className="font-medium text-[#1F3A5F]">{timing.service}</dt>
-                        <dd className="text-[#4A5260] tabular-nums text-right">
+                        <dd className="text-[#4A5260] tabular-nums text-left sm:text-right">
                           <span className="font-medium text-[#1B1F27]">{timing.hours}</span>
                           <span aria-hidden="true" className="mx-1.5">
                             ·
@@ -121,12 +121,12 @@ export function DiningSection({ venues, onOpenAi }: DiningSectionProps) {
                 className="bg-white border border-[#C9D1DC] rounded-lg p-6 sm:p-8 flex flex-col justify-between"
               >
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#B08D57]">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#8A6A35]">
                     {venue.type}
                   </p>
-                  <h4 className="mt-1 font-serif text-xl sm:text-2xl font-semibold text-[#1F3A5F]">
+                  <h3 className="mt-1 font-serif text-xl sm:text-2xl font-semibold text-[#1F3A5F]">
                     {venue.name}
-                  </h4>
+                  </h3>
                   <p className="mt-1 text-xs text-[#4A5260]">{venue.cuisine}</p>
 
                   <p className="mt-3 text-sm text-[#1B1F27] leading-relaxed">

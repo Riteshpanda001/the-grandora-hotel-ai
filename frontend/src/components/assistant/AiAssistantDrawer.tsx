@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
 import type { ChatMessage, ChatSessionSummary, ChatSourceCitation } from '../../types/hotel.ts';
+import { useFocusTrap } from '../../hooks/useFocusTrap.ts';
 
 interface AiAssistantDrawerProps {
   isOpen: boolean;
@@ -235,7 +236,10 @@ export function AiAssistantDrawer({
 
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  useFocusTrap(isOpen, drawerRef);
   const inFlightRef = useRef(false);
   const sessionIdRef = useRef(sessionId);
   const lastAuthUserRef = useRef<string | null>(null);
@@ -896,6 +900,8 @@ export function AiAssistantDrawer({
       onClick={onClose}
     >
       <div
+        ref={drawerRef}
+        tabIndex={-1}
         className={`w-full max-w-[100vw] sm:max-w-[92vw] ${
           isExpanded ? 'sm:w-[580px] sm:h-[720px]' : 'sm:w-[440px] sm:h-[600px]'
         } h-[88vh] sm:max-h-[90vh] bg-[#F4F5F0] rounded-t-2xl sm:rounded-2xl border border-gray-300 shadow-2xl flex flex-col overflow-hidden transition-all duration-200`}
@@ -1273,7 +1279,7 @@ export function AiAssistantDrawer({
                               onClick={() => void handleCopy(msg.id, msg.content)}
                               aria-label="Copy response"
                               title="Copy response"
-                              className="p-1 rounded text-white/60 hover:text-[#5EEAD4] hover:bg-white/10 transition-colors cursor-pointer"
+                              className="p-1.5 rounded text-white/75 hover:text-[#5EEAD4] hover:bg-white/10 transition-colors cursor-pointer"
                             >
                               {copiedId === msg.id ? (
                                 <Check className="w-3.5 h-3.5 text-[#5EEAD4]" />
@@ -1288,10 +1294,10 @@ export function AiAssistantDrawer({
                               aria-pressed={msg.feedbackRating === 5}
                               aria-label="Helpful response"
                               title="Thumbs up"
-                              className={`p-1 rounded transition-colors cursor-pointer ${
+                              className={`p-1.5 rounded transition-colors cursor-pointer ${
                                 msg.feedbackRating === 5
                                   ? 'text-[#5EEAD4] bg-white/15'
-                                  : 'text-white/60 hover:text-[#5EEAD4] hover:bg-white/10'
+                                  : 'text-white/75 hover:text-[#5EEAD4] hover:bg-white/10'
                               }`}
                             >
                               <ThumbsUp className="w-3.5 h-3.5" />
@@ -1303,10 +1309,10 @@ export function AiAssistantDrawer({
                               aria-pressed={msg.feedbackRating === 1}
                               aria-label="Needs improvement"
                               title="Thumbs down"
-                              className={`p-1 rounded transition-colors cursor-pointer ${
+                              className={`p-1.5 rounded transition-colors cursor-pointer ${
                                 msg.feedbackRating === 1
                                   ? 'text-amber-300 bg-white/15'
-                                  : 'text-white/60 hover:text-amber-300 hover:bg-white/10'
+                                  : 'text-white/75 hover:text-amber-300 hover:bg-white/10'
                               }`}
                             >
                               <ThumbsDown className="w-3.5 h-3.5" />
@@ -1325,7 +1331,7 @@ export function AiAssistantDrawer({
                           <span />
                         )}
                         {msg.timestamp && (
-                          <span className="text-[10px] text-white/50 tabular-nums">{msg.timestamp}</span>
+                          <span className="text-[10px] text-white/70 tabular-nums">{msg.timestamp}</span>
                         )}
                       </div>
                     </div>
@@ -1353,7 +1359,7 @@ export function AiAssistantDrawer({
             {/* Bottom Input Row */}
             <form
               onSubmit={handleSubmit}
-              className="px-3 py-2.5 bg-white border-t border-gray-300 flex items-center gap-2 shrink-0"
+              className="px-3 py-2.5 bg-white border-t border-gray-300 flex items-center gap-2 shrink-0 focus-within:border-[#0D9488] focus-within:ring-2 focus-within:ring-[#0D9488]/20"
             >
               <input
                 ref={inputRef}

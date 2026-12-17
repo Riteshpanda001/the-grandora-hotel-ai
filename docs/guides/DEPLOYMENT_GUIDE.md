@@ -1,6 +1,6 @@
 # Production Deployment Guide — The Grandora Hotel
 
-> **IMPORTANT:** Do **not** deploy publicly until all prerequisites in [FINAL_PROJECT_AUDIT_REPORT.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/reports/audit/FINAL_PROJECT_AUDIT_REPORT.md) (including Supabase project SSL `HTTP 200`, Dashboard redirect URLs, Admin account creation, and [HOTEL_MANAGEMENT_APPROVAL.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/management/HOTEL_MANAGEMENT_APPROVAL.md)) are completed.
+> **IMPORTANT:** Do **not** deploy publicly until all prerequisites in [STEP6_FINAL_AUDIT_AND_RELEASE_READINESS_REPORT.md](../reports/audit/STEP6_FINAL_AUDIT_AND_RELEASE_READINESS_REPORT.md) (including Supabase origin SSL `HTTP 200`, Dashboard redirect URLs, Admin account provisioning, and [HOTEL_MANAGEMENT_APPROVAL.md](../management/HOTEL_MANAGEMENT_APPROVAL.md)) are completed.
 
 ---
 
@@ -15,8 +15,8 @@
      - `CORS_ORIGINS='["https://thegrandorahotel.com","https://www.thegrandorahotel.com"]'` (explicit HTTPS origins, never `"*"`)
      - `TRUSTED_PROXIES`: explicit proxy IP/CIDRs (Docker Compose pre-configures `["127.0.0.1","::1","172.16.0.0/12","10.0.0.0/8"]`)
      - `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_AUDIENCE=authenticated`, `SUPABASE_JWT_ALGORITHM=ES256`, `SUPABASE_SECRET_KEY`
-     - `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-flash-latest`
-     - Optional `SMTP_*` keys for live inquiry acknowledgements & status notifications (see [EMAIL_SETUP_GUIDE.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/guides/EMAIL_SETUP_GUIDE.md))
+     - `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `GEMINI_FALLBACK_MODELS=["gemini-flash-lite-latest","gemini-3-flash-preview"]`
+     - Optional `SMTP_*` keys for live inquiry acknowledgements & status notifications (see [EMAIL_SETUP_GUIDE.md](./EMAIL_SETUP_GUIDE.md))
    - **`frontend/.env`**:
      - `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` ONLY (client-safe build vars)
      - `INTERNAL_API_KEY` matching backend `API_KEY` (server-side only; never `VITE_` prefixed)

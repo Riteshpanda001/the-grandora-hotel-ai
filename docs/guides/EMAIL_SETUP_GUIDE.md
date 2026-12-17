@@ -3,7 +3,7 @@
 ## 1. Separation of Responsibilities
 
 1. **Supabase Auth Emails (Signup Verification, Password Recovery, Email Change):** Sent directly by Supabase Auth GoTrue using either Supabase's default rate-limited mailer or custom SMTP configured in **Supabase Dashboard → Authentication → SMTP Settings**.
-2. **Backend Inquiry Notifications (Management Alert, Guest Acknowledgement, Status Updates):** Sent asynchronously (`BackgroundTasks`) and best-effort by [email_service.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/services/email_service.py) when configured in `backend/.env`. Notification failures are safely logged without exposing passwords and **never** cause inquiry records to be lost.
+2. **Backend Inquiry Notifications (Management Alert, Guest Acknowledgement, Status Updates):** Sent asynchronously (`BackgroundTasks`) and best-effort by [email_service.py](../../backend/app/services/email_service.py) when configured in `backend/.env`. Notification failures are safely logged without exposing passwords and **never** cause inquiry records to be lost.
 
 ---
 

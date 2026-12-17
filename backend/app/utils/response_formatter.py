@@ -2,8 +2,10 @@
 Response formatting and citation processing helpers.
 """
 
+import re
 from typing import List
 from app.models.chat_models import SourceChunk
+from app.core.logging_config import SensitiveDataFilter
 
 
 def format_sources(chunks: List[SourceChunk]) -> str:
@@ -38,5 +40,13 @@ def clean_concierge_response(raw_text: str) -> str:
         cleaned = cleaned[3:]
     if cleaned.endswith("```"):
         cleaned = cleaned[:-3]
+
+    cleaned = SensitiveDataFilter.sanitize(cleaned)
+    cleaned = re.sub(
+        r"\[(?:HOTEL OFFICIAL CONTEXT|PREVIOUS CONVERSATION|GUEST INQUIRY|RESPONSE LANGUAGE PREFERENCE)\]",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
 
     return cleaned.strip()

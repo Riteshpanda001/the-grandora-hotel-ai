@@ -298,3 +298,42 @@ export function validateInquiryForm(
     },
   };
 }
+
+const ROOM_DISPLAY_NAMES: Record<string, string> = {
+  'deluxe-room': 'Deluxe Room',
+  'premium-room': 'Premium Room',
+  'family-room': 'Family Room',
+  'executive-suite': 'Executive Suite',
+  'luxury-suite': 'Luxury Suite',
+  'grand-suite': 'Grand Suite',
+};
+
+/** Maps internal room slugs (e.g. 'deluxe-room') to luxury hospitality labels. */
+export function formatRoomDisplayName(roomId?: string | null): string {
+  const cleaned = (roomId || '').trim();
+  if (!cleaned) return 'Standard Accommodation';
+  const mapped = ROOM_DISPLAY_NAMES[cleaned.toLowerCase()];
+  if (mapped) return mapped;
+  return cleaned
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ');
+}
+
+/** Formats ISO dates (YYYY-MM-DD or timestamps) into human-readable dates (e.g. '21 December 2026'). */
+export function formatHumanReadableDate(value?: string | null, fallback = 'Not specified'): string {
+  const raw = (value || '').trim();
+  if (!raw) return fallback;
+  const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  const parsed = isoDateMatch
+    ? new Date(Date.UTC(Number(isoDateMatch[1]), Number(isoDateMatch[2]) - 1, Number(isoDateMatch[3]), 12, 0, 0))
+    : new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: isoDateMatch ? 'UTC' : undefined,
+  }).format(parsed);
+}

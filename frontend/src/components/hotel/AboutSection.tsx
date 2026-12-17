@@ -13,7 +13,7 @@ export function AboutSection({ overview }: AboutSectionProps) {
           {/* Left column: Hotel introduction & documented highlights */}
           <div className="lg:col-span-6 flex flex-col justify-between">
             <div>
-              <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#B08D57]">
+              <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#8A6A35]">
                 About the Hotel
               </p>
               <h2 className="mt-3 font-serif text-3xl sm:text-4xl font-semibold text-[#1F3A5F] leading-tight">
@@ -38,7 +38,7 @@ export function AboutSection({ overview }: AboutSectionProps) {
                       key={highlight}
                       className="flex items-start gap-3 text-sm sm:text-base text-[#1B1F27]"
                     >
-                      <span className="font-serif font-semibold text-[#B08D57] tabular-nums shrink-0 mt-0.5">
+                      <span className="font-serif font-semibold text-[#8A6A35] tabular-nums shrink-0 mt-0.5">
                         0{index + 1}.
                       </span>
                       <span className="leading-relaxed">{highlight}</span>

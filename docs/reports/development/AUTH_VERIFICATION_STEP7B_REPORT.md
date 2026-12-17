@@ -31,7 +31,7 @@
 
 ## 3. Exact `manage_admin.py` Commands & Provisioning Procedure
 
-Inspected [backend/scripts/manage_admin.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/scripts/manage_admin.py). Supported subcommands:
+Inspected [backend/scripts/manage_admin.py](../../../backend/scripts/manage_admin.py). Supported subcommands:
 
 - `list` — Lists all Supabase Auth users and their authoritative `app_metadata.role`.
 - `create --email <EMAIL> --name "<FULL NAME>" [--password <PASSWORD>]` — Creates a pre-verified (`email_confirm=True`) user with `app_metadata.role="admin"` (prompts interactively via `getpass` if `--password` is omitted; enforces 8+ chars with uppercase, lowercase, digit, symbol).

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { CheckCircle2, Clock, Calculator, MapPin, MessageSquareText } from 'lucide-react';
 import type { NearbyPlace, PolicyItem } from '../../types/hotel.ts';
 
@@ -25,8 +25,18 @@ export function PoliciesAndLocationSection({
   onOpenAi,
 }: PoliciesAndLocationSectionProps) {
   const [activeTab, setActiveTab] = useState<PolicyItem['category']>('check-in');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const activePolicy = policies.find((p) => p.category === activeTab) ?? policies[0];
+
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const delta = e.key === 'ArrowRight' ? 1 : -1;
+    const nextIndex = (index + delta + POLICY_TABS.length) % POLICY_TABS.length;
+    setActiveTab(POLICY_TABS[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  };
 
   const renderStatusBadge = (policy: PolicyItem) => {
     if (!policy.statusText || !policy.statusType) return null;
@@ -59,7 +69,7 @@ export function PoliciesAndLocationSection({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#B08D57]">
+            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#8A6A35]">
               Guest Information &amp; Knowledge Base
             </p>
             <h2 className="mt-3 font-serif text-3xl sm:text-4xl font-semibold text-[#1F3A5F]">
@@ -92,17 +102,21 @@ export function PoliciesAndLocationSection({
               aria-label="Hotel policy categories"
               className="flex flex-wrap border-b border-[#C9D1DC] bg-[#F3F5F8]/60 p-1.5 gap-1"
             >
-              {POLICY_TABS.map((tab) => {
+              {POLICY_TABS.map((tab, index) => {
                 const isSelected = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
+                    ref={(el) => {
+                      tabRefs.current[index] = el;
+                    }}
                     id={`policy-tab-${tab.id}`}
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
                     aria-controls="policy-tabpanel"
                     onClick={() => setActiveTab(tab.id)}
+                    onKeyDown={(e) => handleTabKeyDown(e, index)}
                     className={`px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57] ${
                       isSelected
                         ? 'bg-[#1F3A5F] text-white'
@@ -174,7 +188,7 @@ export function PoliciesAndLocationSection({
                   key={place.name}
                   className="bg-white border border-[#C9D1DC] rounded-md p-4"
                 >
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B08D57]">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8A6A35]">
                     {place.category}
                   </span>
                   <p className="mt-1 text-sm font-semibold text-[#1F3A5F]">{place.name}</p>

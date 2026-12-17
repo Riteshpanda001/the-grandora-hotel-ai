@@ -8,24 +8,24 @@
 ## 1. Files Created, Modified, and Removed
 
 ### Created
-- [SECURITY_CLEANUP_REPORT.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/reports/security/SECURITY_CLEANUP_REPORT.md) — This report.
+- [SECURITY_CLEANUP_REPORT.md](SECURITY_CLEANUP_REPORT.md) — This report.
 - Verified SQLite Backup: `backend/data/backups/grandora.db.bak.1797066972` (gitignored, preserved on disk).
 
 ### Modified
-- [.gitignore](file:///d:/PROJECTS/The%20Grandora%20Hotel/.gitignore) — Added comprehensive exclusions for `.env*` (`!.env.example`), `node_modules/`, Python caches (`__pycache__/`, `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`), virtual environments (`venv/`, `.venv/`, `env/`, `ENV/`), build outputs (`dist/`, `dist-server/`, `build/`, `*.tsbuildinfo`), logs (`*.log`, `logs/`), private databases (`*.db*`, `*.sqlite*`, `backend/data/`), backups (`*.bak*`, `*.pre_restore*`), `.aistudio/`, and `.tempmediaStorage/`.
-- [backend/.gitignore](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/.gitignore) — Extended exclusions for `.env*` (`!.env.example`), `data/`, `*.db*`, `*.sqlite*`, `*.bak*`, `*.pre_restore*`, `.mypy_cache/`, `.ruff_cache/`, and temporary files.
-- [frontend/.gitignore](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/.gitignore) — Extended exclusions for `.env*` (`!.env.example`), `*.tsbuildinfo`, `.vite/`, `.eslintcache`, `playwright-report/`, `.aistudio/`, `.tempmediaStorage/`, and `Thumbs.db`.
-- [backend/.dockerignore](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/.dockerignore) — Excluded `.env*` (`!.env.example`), Python caches, virtual environments, logs, `data/`, private SQLite databases, backups, `tests/`, `.git/`, and Docker metadata from backend image build contexts.
-- [frontend/.dockerignore](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/.dockerignore) — Excluded `node_modules/`, build outputs (`dist/`, `dist-server/`, `build/`, `*.tsbuildinfo`), `.env*` (`!.env.example`), logs, tests, `.aistudio/`, IDE files, and `.git/` from frontend image build contexts.
-- [backend/app/db/database.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/db/database.py) — Removed duplicate `import time`, bumped `CURRENT_SCHEMA_VERSION` from `5` to **`6`**, and added `_migration_v6_repair_orphan_chat_sessions()` to preserve historical `chat_messages` rows orphaned prior to strict per-connection foreign-key enforcement.
+- [.gitignore](../../../.gitignore) — Added comprehensive exclusions for `.env*` (`!.env.example`), `node_modules/`, Python caches (`__pycache__/`, `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`), virtual environments (`venv/`, `.venv/`, `env/`, `ENV/`), build outputs (`dist/`, `dist-server/`, `build/`, `*.tsbuildinfo`), logs (`*.log`, `logs/`), private databases (`*.db*`, `*.sqlite*`, `backend/data/`), backups (`*.bak*`, `*.pre_restore*`), `.aistudio/`, and `.tempmediaStorage/`.
+- [backend/.gitignore](../../../backend/.gitignore) — Extended exclusions for `.env*` (`!.env.example`), `data/`, `*.db*`, `*.sqlite*`, `*.bak*`, `*.pre_restore*`, `.mypy_cache/`, `.ruff_cache/`, and temporary files.
+- [frontend/.gitignore](../../../frontend/.gitignore) — Extended exclusions for `.env*` (`!.env.example`), `*.tsbuildinfo`, `.vite/`, `.eslintcache`, `playwright-report/`, `.aistudio/`, `.tempmediaStorage/`, and `Thumbs.db`.
+- [backend/.dockerignore](../../../backend/.dockerignore) — Excluded `.env*` (`!.env.example`), Python caches, virtual environments, logs, `data/`, private SQLite databases, backups, `tests/`, `.git/`, and Docker metadata from backend image build contexts.
+- [frontend/.dockerignore](../../../frontend/.dockerignore) — Excluded `node_modules/`, build outputs (`dist/`, `dist-server/`, `build/`, `*.tsbuildinfo`), `.env*` (`!.env.example`), logs, tests, `.aistudio/`, IDE files, and `.git/` from frontend image build contexts.
+- [backend/app/db/database.py](../../../backend/app/db/database.py) — Removed duplicate `import time`, bumped `CURRENT_SCHEMA_VERSION` from `5` to **`6`**, and added `_migration_v6_repair_orphan_chat_sessions()` to preserve historical `chat_messages` rows orphaned prior to strict per-connection foreign-key enforcement.
 
 ### Removed (Confirmed Unnecessary Template Files)
 - `frontend/metadata.json` — Unused AI Studio scaffold metadata (`0` codebase references).
-- `frontend/README.md` — Outdated AI Studio template README referencing deprecated `.env.local` frontend Gemini API key instructions; superseded by root [README.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/README.md).
+- `frontend/README.md` — Outdated AI Studio template README referencing deprecated `.env.local` frontend Gemini API key instructions; superseded by root [README.md](../../../README.md).
 
 ### Preserved Untouched
 - Working configuration files: `backend/.env`, `frontend/.env`.
-- Tracked placeholder templates: [backend/.env.example](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/.env.example), [frontend/.env.example](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/.env.example).
+- Tracked placeholder templates: [backend/.env.example](../../../backend/.env.example), [frontend/.env.example](../../../frontend/.env.example).
 - Live database and all existing backups: `backend/data/grandora.db` and `backend/data/backups/*`.
 - All active room/dining/hotel images (`frontend/src/assets/images/*`, `frontend/public/assets/*`) and fallback knowledge base (`frontend/server/knowledgeBase.ts`).
 
@@ -53,7 +53,7 @@
 ## 3. Database Integrity & Verified Backup Results
 
 - **Integrity Finding & Non-Destructive Repair:** Initial inspection of `backend/data/grandora.db` detected **`2` foreign-key violations** on `chat_messages` rows (`id` `3` and `4`, session `guest_session_100` from `2026-12-07`), left orphaned prior to Phase 2 per-connection `PRAGMA foreign_keys=ON` enforcement. Because `_validate_backup_database()` rejects any backup containing FK violations, restoring from backups would have failed.
-- **Resolution (Schema v6):** Implemented `_migration_v6_repair_orphan_chat_sessions()` in [backend/app/db/database.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/db/database.py), creating a locked, tombstoned archived parent record (`deleted_at` set, locked `anon_token_hash`, future archive expiry) for orphaned `chat_messages` without deleting any conversation history.
+- **Resolution (Schema v6):** Implemented `_migration_v6_repair_orphan_chat_sessions()` in [backend/app/db/database.py](../../../backend/app/db/database.py), creating a locked, tombstoned archived parent record (`deleted_at` set, locked `anon_token_hash`, future archive expiry) for orphaned `chat_messages` without deleting any conversation history.
 - **Live DB Verification After Migration:**
   - Schema Version: **`6`** (expected `6`)
   - `PRAGMA integrity_check`: **`ok`**

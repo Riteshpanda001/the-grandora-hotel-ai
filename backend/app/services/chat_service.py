@@ -239,6 +239,18 @@ class ChatService:
             return
 
         full_reply = clean_concierge_response("".join(collected_tokens)) if collected_tokens else ""
+        is_fallback_reply = full_reply.startswith(
+            "Official hotel documentation excerpts have been retrieved from the Knowledge Base"
+        )
+        override_name = getattr(self.rag_pipeline.llm_service, "_last_used_model_name", None)
+        model_label = (
+            override_name
+            if (isinstance(override_name, str) and override_name)
+            else str(self.rag_pipeline.llm_service.provider_name)
+        )
+        if is_fallback_reply and "fallback" not in model_label.lower() and "mock" not in model_label.lower():
+            model_label = f"{model_label} [fallback]"
+
         if full_reply:
             self._persist_completed_turn(
                 session_id=session_id,
@@ -246,7 +258,7 @@ class ChatService:
                 user_message=request.message,
                 assistant_message=full_reply,
                 sources_payload=[s.model_dump() for s in sources],
-                model_used=self.rag_pipeline.llm_service.provider_name,
+                model_used=model_label,
             )
 
-        yield {"type": "done", "session_id": session_id, "model_used": self.rag_pipeline.llm_service.provider_name}
+        yield {"type": "done", "session_id": session_id, "model_used": model_label}

@@ -43,6 +43,7 @@ import { ContactSection } from '../components/hotel/ContactSection.tsx';
 import { RoomsSection } from '../components/hotel/RoomsSection.tsx';
 import { Navbar } from '../components/layout/Navbar.tsx';
 import { HeroSection } from '../components/hotel/HeroSection.tsx';
+import { GallerySection } from '../components/hotel/GallerySection.tsx';
 import { PoliciesAndLocationSection } from '../components/hotel/PoliciesAndLocationSection.tsx';
 import { Footer } from '../components/layout/Footer.tsx';
 import { getHotelLocalDateIso } from '../lib/inquiryValidation.ts';
@@ -414,5 +415,69 @@ describe('Step 4 Website Components: Pricing, Hero, Navbar, Policies & Footer', 
     expect(hero?.className).not.toContain('min-h-[86vh] min-h-[620px]');
     expect(screen.getByRole('link', { name: /Admin Console/i })).toHaveAttribute('href', '/admin');
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'policy-tab-check-in');
+  });
+
+  it('supports keyboard tab switching in Policies, Gallery lightbox counter/Escape, and Contact message counter', () => {
+    render(
+      <MemoryRouter>
+        <PoliciesAndLocationSection
+          policies={[
+            {
+              id: 'p1',
+              category: 'check-in',
+              title: 'Check-In Policy',
+              summary: '2:00 PM check-in',
+              details: ['Standard Check-In Time: 2:00 PM'],
+            },
+            {
+              id: 'p2',
+              category: 'booking',
+              title: 'Booking & Rates Policy',
+              summary: 'Published rates exclude GST.',
+              details: ['Booking Deposit: One night room rate.'],
+            },
+          ]}
+        />
+        <GallerySection
+          items={[
+            {
+              id: 'g1',
+              category: 'Architecture',
+              title: 'Atrium Lobby',
+              caption: 'Sunlit lobby interior',
+              imageUrl: '/src/assets/images/about_grandora_lobby_1795429826317.jpg',
+              imageAlt: 'Lobby',
+            },
+            {
+              id: 'g2',
+              category: 'Suites',
+              title: 'Executive Suite',
+              caption: 'Spacious suite layout',
+              imageUrl: '/src/assets/images/room_executive_suite_1795429827958.jpg',
+              imageAlt: 'Suite',
+            },
+          ]}
+        />
+        <ContactSection overview={SAMPLE_OVERVIEW} rooms={SAMPLE_ROOMS} preselectedRoomId="deluxe-room" />
+      </MemoryRouter>
+    );
+
+    const checkInTab = screen.getByRole('tab', { name: 'Check-In & Out' });
+    fireEvent.keyDown(checkInTab, { key: 'ArrowRight' });
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'policy-tab-booking');
+
+    fireEvent.click(screen.getByRole('button', { name: /Atrium Lobby/i }));
+    expect(screen.getByRole('dialog', { name: 'Atrium Lobby' })).toBeInTheDocument();
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    expect(screen.getByText('0/1000')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Special Inquiries or Requests/i), {
+      target: { value: 'Early check-in' },
+    });
+    expect(screen.getByText('14/1000')).toBeInTheDocument();
   });
 });

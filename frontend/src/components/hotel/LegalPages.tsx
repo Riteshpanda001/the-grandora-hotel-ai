@@ -12,6 +12,12 @@ interface LegalLayoutProps {
 function LegalPageShell({ title, subtitle, children }: LegalLayoutProps) {
   return (
     <div className="min-h-screen bg-white text-[#1B1F27] flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2 focus:rounded-md focus:bg-[#1F3A5F] focus:text-white focus:border focus:border-[#B08D57] focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <header className="bg-[#1F3A5F] text-white border-b border-[#B08D57]/40">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity">
@@ -34,7 +40,7 @@ function LegalPageShell({ title, subtitle, children }: LegalLayoutProps) {
         </div>
       </header>
 
-      <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+      <main id="main-content" className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
         <div className="mb-8 p-4 rounded-lg bg-[#FFF7E6] border border-[#E3B35A] flex items-start gap-3 text-xs text-[#744210]">
           <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
           <div>
@@ -47,7 +53,7 @@ function LegalPageShell({ title, subtitle, children }: LegalLayoutProps) {
           </div>
         </div>
 
-        <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#B08D57]">
+        <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#8A6A35]">
           {subtitle}
         </p>
         <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#1F3A5F]">
@@ -227,7 +233,7 @@ export function NotFoundPage() {
           className="w-10 h-10 object-contain"
         />
       </div>
-      <p className="text-xs font-semibold tracking-[0.22em] uppercase text-[#B08D57]">
+      <p className="text-xs font-semibold tracking-[0.22em] uppercase text-[#8A6A35]">
         Error 404
       </p>
       <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#1F3A5F]">

@@ -3,7 +3,7 @@
 ## 1. Architecture Overview
 
 - **Frontend (`frontend/.env`):** Uses only client-safe variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`). Never expose `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY` in `VITE_*`.
-- **Backend (`backend/.env`):** Verifies user access tokens cryptographically via Supabase **ES256 JWKS** (`SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_AUDIENCE=authenticated`, `SUPABASE_JWT_ALGORITHM=ES256`) and uses server-only `SUPABASE_SECRET_KEY` (`sb_secret_...`) for [manage_admin.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/scripts/manage_admin.py) and Auth Admin email verification fallback.
+- **Backend (`backend/.env`):** Verifies user access tokens cryptographically via Supabase **ES256 JWKS** (`SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_AUDIENCE=authenticated`, `SUPABASE_JWT_ALGORITHM=ES256`) and uses server-only `SUPABASE_SECRET_KEY` (`sb_secret_...`) for [manage_admin.py](../../backend/scripts/manage_admin.py) and Auth Admin email verification fallback.
 - **Role Source of Truth:** Strictly `app_metadata.role` (`"admin"` or `"guest"`). Public signups always create standard guests and can never elevate roles via `user_metadata` or requests.
 
 ---

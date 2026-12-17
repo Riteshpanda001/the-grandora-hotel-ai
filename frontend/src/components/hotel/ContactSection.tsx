@@ -68,6 +68,7 @@ export function ContactSection({
   const [hadAnonymousClaim, setHadAnonymousClaim] = useState(false);
 
   const submittingRef = useRef(false);
+  const errorBannerRef = useRef<HTMLDivElement | null>(null);
   const prevUserIdRef = useRef<string | null>(null);
   const dirtyContactRef = useRef({
     fullName: false,
@@ -230,6 +231,7 @@ export function ContactSection({
           ? 'Please review the highlighted field below before submitting your inquiry.'
           : `Please review the ${count} highlighted fields below before submitting your inquiry.`
       );
+      requestAnimationFrame(() => errorBannerRef.current?.focus());
       return;
     }
 
@@ -306,7 +308,7 @@ export function ContactSection({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           {/* Left column: Direct hotel contact info */}
           <div className="lg:col-span-5">
-            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#B08D57]">
+            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#8A6A35]">
               Contact &amp; Reservations
             </p>
             <h2 className="mt-3 font-serif text-3xl sm:text-4xl font-semibold text-[#1F3A5F]">
@@ -384,7 +386,7 @@ export function ContactSection({
                 <button
                   type="button"
                   onClick={() => onOpenAuth('signin', '#contact')}
-                  className="font-semibold text-[#B08D57] hover:underline cursor-pointer"
+                  className="font-semibold text-[#8A6A35] hover:underline cursor-pointer"
                 >
                   Sign In to pre-fill
                 </button>
@@ -430,9 +432,11 @@ export function ContactSection({
               <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
                 {error && (
                   <div
+                    ref={errorBannerRef}
+                    tabIndex={-1}
                     role="alert"
                     aria-live="polite"
-                    className="p-3 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C] flex items-start gap-2"
+                    className="p-3 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C] flex items-start gap-2 focus:outline-none"
                   >
                     <AlertCircle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{error}</span>
@@ -676,9 +680,14 @@ export function ContactSection({
                 </div>
 
                 <div>
-                  <label htmlFor="inquiry-message" className="block text-xs font-medium text-[#1F3A5F] mb-1">
-                    Special Inquiries or Requests
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label htmlFor="inquiry-message" className="block text-xs font-medium text-[#1F3A5F]">
+                      Special Inquiries or Requests
+                    </label>
+                    <span className="text-[11px] text-[#64748B] tabular-nums" aria-hidden="true">
+                      {form.message.length}/1000
+                    </span>
+                  </div>
                   <textarea
                     id="inquiry-message"
                     rows={3}
@@ -705,7 +714,7 @@ export function ContactSection({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 rounded-md bg-[#B08D57] text-sm font-semibold text-white hover:bg-[#9C7A47] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+                  className="w-full py-3 rounded-md bg-[#8A6A35] text-sm font-semibold text-white hover:bg-[#735628] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                 >
                   {submitting ? 'Logging Inquiry...' : 'Submit Inquiry to Front Desk'}
                 </button>

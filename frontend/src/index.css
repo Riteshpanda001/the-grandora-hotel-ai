@@ -2,9 +2,10 @@
 
 @theme {
   --font-serif: "Playfair Display", Georgia, Cambria, "Times New Roman", serif;
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Oriya", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --color-navy: #1F3A5F;
   --color-gold: #B08D57;
+  --color-gold-text: #8A6A35;
   --color-surface: #F3F5F8;
   --color-border-grey: #C9D1DC;
   --color-ink: #1B1F27;
@@ -22,11 +23,17 @@
     font-family: var(--font-sans);
     color: #1B1F27;
     background-color: #FFFFFF;
+    scroll-behavior: smooth;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-serif);
     text-wrap: balance;
+  }
+
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid #8A6A35;
+    outline-offset: 2px;
   }
 
   @media (prefers-reduced-motion: reduce) {

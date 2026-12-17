@@ -202,7 +202,7 @@ export function AdminLoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@thegrandora.com"
                   autoComplete="email"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-[#0B132B] border border-gray-700 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-[#B08D57] focus:ring-1 focus:ring-[#B08D57]"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-[#0B132B] border border-gray-700 text-white text-sm placeholder-gray-400 focus:outline-none focus:border-[#B08D57] focus:ring-1 focus:ring-[#B08D57]"
                 />
               </div>
             </div>
@@ -221,14 +221,14 @@ export function AdminLoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
                   autoComplete="current-password"
-                  className="w-full pl-10 pr-10 py-2.5 rounded-lg bg-[#0B132B] border border-gray-700 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-[#B08D57] focus:ring-1 focus:ring-[#B08D57]"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-lg bg-[#0B132B] border border-gray-700 text-white text-sm placeholder-gray-400 focus:outline-none focus:border-[#B08D57] focus:ring-1 focus:ring-[#B08D57]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide admin password' : 'Show admin password'}
                   aria-pressed={showPassword}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white cursor-pointer"
+                  className="p-1.5 rounded-md absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>

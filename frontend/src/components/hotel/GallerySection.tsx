@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, ChevronLeft, ChevronRight, Expand } from 'lucide-react';
 import type { GalleryItem } from '../../types/hotel.ts';
 import { ResilientImage } from '../common/ResilientImage.tsx';
+import { useFocusTrap } from '../../hooks/useFocusTrap.ts';
 
 interface GallerySectionProps {
   items: GalleryItem[];
@@ -18,11 +19,21 @@ const CATEGORIES: Array<'All' | GalleryItem['category']> = [
 export function GallerySection({ items }: GallerySectionProps) {
   const [filter, setFilter] = useState<'All' | GalleryItem['category']>('All');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const lastGalleryTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeLightboxBtnRef = useRef<HTMLButtonElement | null>(null);
+  const lightboxRef = useRef<HTMLDivElement | null>(null);
+
+  useFocusTrap(lightboxIndex !== null, lightboxRef);
 
   const visibleItems =
     filter === 'All' ? items : items.filter((item) => item.category === filter);
 
   const activeItem = lightboxIndex !== null ? visibleItems[lightboxIndex] ?? null : null;
+
+  const closeLightbox = () => {
+    setLightboxIndex(null);
+    requestAnimationFrame(() => lastGalleryTriggerRef.current?.focus());
+  };
 
   const stepLightbox = (delta: number) => {
     if (lightboxIndex === null || visibleItems.length === 0) return;
@@ -31,9 +42,11 @@ export function GallerySection({ items }: GallerySectionProps) {
 
   useEffect(() => {
     if (lightboxIndex === null) return;
+    closeLightboxBtnRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setLightboxIndex(null);
+        requestAnimationFrame(() => lastGalleryTriggerRef.current?.focus());
       } else if (e.key === 'ArrowLeft') {
         setLightboxIndex((prev) =>
           prev === null || visibleItems.length === 0
@@ -55,7 +68,7 @@ export function GallerySection({ items }: GallerySectionProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
-            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#B08D57]">
+            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#8A6A35]">
               Gallery
             </p>
             <h2 className="mt-3 font-serif text-3xl sm:text-4xl font-semibold text-[#1F3A5F]">
@@ -99,7 +112,10 @@ export function GallerySection({ items }: GallerySectionProps) {
             <button
               key={item.id}
               type="button"
-              onClick={() => setLightboxIndex(idx)}
+              onClick={(e) => {
+                lastGalleryTriggerRef.current = e.currentTarget;
+                setLightboxIndex(idx);
+              }}
               className={`group text-left bg-white border border-[#C9D1DC] rounded-lg overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-[#B08D57] ${
                 idx === 0 && filter === 'All' ? 'sm:col-span-2 lg:col-span-2' : ''
               }`}
@@ -123,7 +139,7 @@ export function GallerySection({ items }: GallerySectionProps) {
                 </span>
               </div>
               <div className="p-4 sm:p-5">
-                <p className="text-xs font-medium text-[#B08D57]">{item.category}</p>
+                <p className="text-xs font-medium text-[#8A6A35]">{item.category}</p>
                 <h3 className="mt-1 font-serif text-lg font-semibold text-[#1F3A5F]">
                   {item.title}
                 </h3>
@@ -135,26 +151,29 @@ export function GallerySection({ items }: GallerySectionProps) {
       </div>
 
       {/* Lightbox Modal */}
-      {activeItem && (
+      {activeItem && lightboxIndex !== null && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={activeItem.title}
           className="fixed inset-0 z-50 bg-[#1B1F27]/90 flex items-center justify-center p-4"
-          onClick={() => setLightboxIndex(null)}
+          onClick={closeLightbox}
         >
           <div
-            className="max-w-4xl w-full bg-white rounded-lg overflow-hidden border border-[#C9D1DC]"
+            ref={lightboxRef}
+            className="max-w-4xl w-full max-h-[92vh] overflow-y-auto bg-white rounded-lg border border-[#C9D1DC]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#C9D1DC]">
-              <div>
-                <p className="text-xs font-medium text-[#B08D57]">{activeItem.category}</p>
-                <h3 className="font-serif text-lg font-semibold text-[#1F3A5F]">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[#C9D1DC]">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#8A6A35]">
+                  {activeItem.category} · <span className="tabular-nums">{lightboxIndex + 1} / {visibleItems.length}</span>
+                </p>
+                <h3 className="font-serif text-lg font-semibold text-[#1F3A5F] truncate">
                   {activeItem.title}
                 </h3>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => stepLightbox(-1)}
@@ -172,8 +191,9 @@ export function GallerySection({ items }: GallerySectionProps) {
                   <ChevronRight className="w-5 h-5" />
                 </button>
                 <button
+                  ref={closeLightboxBtnRef}
                   type="button"
-                  onClick={() => setLightboxIndex(null)}
+                  onClick={closeLightbox}
                   aria-label="Close gallery preview"
                   className="p-2 rounded-md text-[#4A5260] hover:bg-[#F3F5F8] cursor-pointer"
                 >

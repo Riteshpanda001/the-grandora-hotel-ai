@@ -19,21 +19,21 @@
 ## 2. Modified and Created Files
 
 ### Modified
-- [backend/app/services/email_service.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/services/email_service.py)
-- [backend/app/api/inquiries.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/api/inquiries.py)
-- [backend/tests/test_auth_rbac.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/tests/test_auth_rbac.py)
-- [frontend/src/types/auth.ts](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/types/auth.ts)
-- [frontend/src/lib/redirect.ts](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/lib/redirect.ts)
-- [frontend/src/context/AuthContext.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/context/AuthContext.tsx)
-- [frontend/src/components/GuestAuthModal.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/GuestAuthModal.tsx)
-- [frontend/src/components/GuestDashboard.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/GuestDashboard.tsx)
-- [frontend/src/test/GuestAuthStep5A.test.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/test/GuestAuthStep5A.test.tsx)
-- [frontend/src/test/GuestDashboardStep5B.test.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/test/GuestDashboardStep5B.test.tsx)
-- [frontend/src/test/HotelWebsiteStep4.test.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/test/HotelWebsiteStep4.test.tsx)
+- [backend/app/services/email_service.py](../../../backend/app/services/email_service.py)
+- [backend/app/api/inquiries.py](../../../backend/app/api/inquiries.py)
+- [backend/tests/test_auth_rbac.py](../../../backend/tests/test_auth_rbac.py)
+- [frontend/src/types/auth.ts](../../../frontend/src/types/auth.ts)
+- [frontend/src/lib/redirect.ts](../../../frontend/src/lib/redirect.ts)
+- [frontend/src/context/AuthContext.tsx](../../../frontend/src/context/AuthContext.tsx)
+- [frontend/src/components/GuestAuthModal.tsx](../../../frontend/src/components/auth/GuestAuthModal.tsx)
+- [frontend/src/components/GuestDashboard.tsx](../../../frontend/src/components/guest/GuestDashboard.tsx)
+- [frontend/src/test/GuestAuthStep5A.test.tsx](../../../frontend/src/test/GuestAuthStep5A.test.tsx)
+- [frontend/src/test/GuestDashboardStep5B.test.tsx](../../../frontend/src/test/GuestDashboardStep5B.test.tsx)
+- [frontend/src/test/HotelWebsiteStep4.test.tsx](../../../frontend/src/test/HotelWebsiteStep4.test.tsx)
 
 ### Created
-- [backend/tests/test_email_notifications.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/tests/test_email_notifications.py)
-- [PROJECT_AUDIT_AND_COMPLETENESS_REPORT.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/reports/audit/PROJECT_AUDIT_AND_COMPLETENESS_REPORT.md)
+- [backend/tests/test_email_notifications.py](../../../backend/tests/test_email_notifications.py)
+- [PROJECT_AUDIT_AND_COMPLETENESS_REPORT.md](PROJECT_AUDIT_AND_COMPLETENESS_REPORT.md)
 
 ---
 

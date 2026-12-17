@@ -1,8 +1,8 @@
 # Security Remediation & Git History Cleanup Report (Step 1B) — The Grandora Hotel
 
 **Date:** 2026-12-17  
-**Workspace:** `d:/PROJECTS/The Grandora Hotel`  
-**Verified Cleaned Clone:** `C:/Users/arjun/.gemini/antigravity/brain/3872edd5-5e11-4024-ad52-52371f127847/scratch/grandora-clean-verify` (`HEAD`: `2efb9bdd2c26652581b342f88400932c84d37c6e`)  
+**Workspace:** `<WORKSPACE_ROOT>`  
+**Verified Cleaned Clone:** `<CLEAN_CLONE_DIR>` (`HEAD`: `2efb9bdd2c26652581b342f88400932c84d37c6e`)  
 **Remote Target:** `https://github.com/Riteshpanda001/the-grandora-hotel-ai.git` (`refs/heads/main` currently at `05f74ff4c2654b3fe0c0c46fa6487fb97f188031`)  
 **Policy Notice:** Zero application logic, UI, SQLite schema/records, `.env` files, or Supabase configurations were altered. **No automatic force-push was executed** pending your explicit approval after reviewing this report.
 
@@ -20,9 +20,9 @@
 
 | Finding | Severity | Action Taken / Current Status |
 | :--- | :--- | :--- |
-| Literal 16-char Google App Password (`SMTP_PASSWORD`) + mailbox committed in `05f74ff:backend/.env.example` (`origin/main`) | **Critical (`P0`)** | **Sanitized locally** in [backend/.env.example](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/.env.example#L80-L87) & **scrubbed from all history** in isolated verification clone (`2efb9bd`). **Pending:** user revocation in Google Security + approved `git push --force-with-lease` to `origin/main`. |
+| Literal 16-char Google App Password (`SMTP_PASSWORD`) + mailbox committed in `05f74ff:backend/.env.example` (`origin/main`) | **Critical (`P0`)** | **Sanitized locally** in [backend/.env.example](../../../backend/.env.example#L80-L87) & **scrubbed from all history** in isolated verification clone (`2efb9bd`). **Pending:** user revocation in Google Security + approved `git push --force-with-lease` to `origin/main`. |
 | Historical synthetic DB/JSON/backup files in commit `e4c066c` (`inquiries.db`, `inquiries.json`, `guest_feedback.json`, `5` `.bak` files) | **Medium (`P1`)** | **Purged from all commits** (`820a154`) in isolated verification clone via `git-filter-repo --invert-paths` (`0` remaining hits). |
-| Doc example mismatch (`SMTP_ADMIN_EMAIL`) in `EMAIL_SETUP_GUIDE.md` | **Low** | Updated line `21` in [EMAIL_SETUP_GUIDE.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/guides/EMAIL_SETUP_GUIDE.md#L21) to placeholder `your-admin-email@gmail.com`. |
+| Doc example mismatch (`SMTP_ADMIN_EMAIL`) in `EMAIL_SETUP_GUIDE.md` | **Low** | Updated line `21` in [EMAIL_SETUP_GUIDE.md](../../guides/EMAIL_SETUP_GUIDE.md#L21) to placeholder `your-admin-email@gmail.com`. |
 | Python environment CVE visibility gap (`pip-audit` not installed) | **High (`P1`)** | Installed `pip-audit 2.10.1` + `git-filter-repo 2.47.0` (kept **out** of `backend/requirements.txt`) and completed full CVE audit below. |
 
 ---
@@ -30,9 +30,9 @@
 ## 3. Sanitized Files & Credential Rotation Status
 
 ### Sanitized Files
-- [backend/.env.example](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/.env.example#L80-L87): Replaced exposed SMTP values with safe placeholders (`SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USE_TLS=true`, `SMTP_USER=your-email@gmail.com`, `SMTP_PASSWORD=your-google-app-password`, `SMTP_FROM_EMAIL=your-email@gmail.com`, `SMTP_ADMIN_EMAIL=your-admin-email@gmail.com`).
-- [frontend/.env.example](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/.env.example): Inspected (`16` lines) — placeholders only (`0` real keys).
-- [EMAIL_SETUP_GUIDE.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/guides/EMAIL_SETUP_GUIDE.md#L21): Updated `SMTP_ADMIN_EMAIL` example to `your-admin-email@gmail.com`.
+- [backend/.env.example](../../../backend/.env.example#L80-L87): Replaced exposed SMTP values with safe placeholders (`SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USE_TLS=true`, `SMTP_USER=your-email@gmail.com`, `SMTP_PASSWORD=your-google-app-password`, `SMTP_FROM_EMAIL=your-email@gmail.com`, `SMTP_ADMIN_EMAIL=your-admin-email@gmail.com`).
+- [frontend/.env.example](../../../frontend/.env.example): Inspected (`16` lines) — placeholders only (`0` real keys).
+- [EMAIL_SETUP_GUIDE.md](../../guides/EMAIL_SETUP_GUIDE.md#L21): Updated `SMTP_ADMIN_EMAIL` example to `your-admin-email@gmail.com`.
 
 ### Credential Rotation Status
 
@@ -46,7 +46,7 @@
 
 ## 4. Secure Local Backup & Asset Verification
 
-- **Offline Sensitive Backup Bundle (Created Outside Workspace):** `d:/PROJECTS/grandora-pre-cleanup-backup.bundle`
+- **Offline Sensitive Backup Bundle (Created Outside Workspace):** `<OFFLINE_BACKUP_BUNDLE>`
   - Verified via `git bundle verify`: **`is okay`**, containing full pre-rewrite history (`05f74ff4c2654b3fe0c0c46fa6487fb97f188031` for `refs/heads/main`, `refs/remotes/origin/main`, `HEAD`).
   - **SECURITY WARNING:** This offline bundle contains the historical exposed App Password and must **never** be uploaded, committed, or shared. Delete securely after confirming GitHub force-push completion if no longer needed.
 - **Recorded Remote State:** `origin` = `https://github.com/Riteshpanda001/the-grandora-hotel-ai.git`, `refs/heads/main` = `05f74ff4c2654b3fe0c0c46fa6487fb97f188031`.
@@ -86,7 +86,7 @@ Scanned `196` installed global Python packages (`229` total advisories across `2
 
 ## 6. Isolated Git History Rewrite & Verification Results
 
-Performed in isolated clone `scratch/grandora-clean-verify` from offline bundle `d:/PROJECTS/grandora-pre-cleanup-backup.bundle`:
+Performed in isolated clone `scratch/grandora-clean-verify` from offline bundle `<OFFLINE_BACKUP_BUNDLE>`:
 1. **`git-filter-repo` Pass 1 (`--invert-paths`):** Removed `backend/data/guest_feedback.json`, `backend/data/inquiries.json`, `backend/vector_store/inquiries.db`, and `backend/vector_store/inquiries.json.bak.*`.
 2. **`git-filter-repo` Pass 2 (`--replace-text`):** Scrubbed the exposed 16-char `SMTP_PASSWORD` literal and `SMTP_*` mailbox lines across all commits using a temporary external rule file immediately overwritten and unlinked afterwards.
 3. **Rewritten Commit Chain Verified (`5` commits):**
@@ -127,7 +127,7 @@ Performed in isolated clone `scratch/grandora-clean-verify` from offline bundle 
   1. Revoke the previously exposed Google App Password in Google Account Security.
   2. Force-push rewritten history to `origin/main` (until executed, commit `05f74ff` remains live on GitHub).
   3. Review & apply compatible minor/patch upgrades for `pyjwt`, `pypdf`, `cryptography`, `urllib3`, `certifi`, `anyio`, `pillow`, and consider removing unused `sentence-transformers` (which eliminates `torch` & `filelock` advisories) from `backend/requirements.txt`.
-  4. Production HTTPS TLS reverse proxy + `ENVIRONMENT=production` + management sign-off ([HOTEL_MANAGEMENT_APPROVAL.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/management/HOTEL_MANAGEMENT_APPROVAL.md)).
+  4. Production HTTPS TLS reverse proxy + `ENVIRONMENT=production` + management sign-off ([HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md)).
 
 ---
 
@@ -137,16 +137,16 @@ Performed in isolated clone `scratch/grandora-clean-verify` from offline bundle 
 > Rewriting history changes all commit SHAs (`154879f..05f74ff` → rewritten SHAs ending at `2efb9bd`). Any existing collaborator clones, forks, or local branches based on `05f74ff` must delete and re-clone (or `git fetch origin && git reset --hard origin/main`) instead of merging old commits back in. GitHub may also briefly cache old commit `05f74ff` views/caches until garbage-collected by GitHub Support (another reason revoking the Google App Password first is mandatory).
 
 ### Recommended Execution After Your Explicit Approval:
-1. First verify the pre-cleanup SHA on GitHub hasn't changed (`05f74ff4c2654b3fe0c0c46fa6487fb97f188031`), then push directly from the already-verified clean clone **or** apply cleanly to `D:\PROJECTS\The Grandora Hotel`:
+1. First verify the pre-cleanup SHA on GitHub hasn't changed (`05f74ff4c2654b3fe0c0c46fa6487fb97f188031`), then push directly from the already-verified clean clone **or** apply cleanly to `<WORKSPACE_ROOT>`:
 
 ```powershell
 # Option A (Recommended): Push directly from the verified clean clone, then re-sync local workspace .git cleanly
-cd "C:\Users\arjun\.gemini\antigravity\brain\3872edd5-5e11-4024-ad52-52371f127847\scratch\grandora-clean-verify"
+cd "<CLEAN_CLONE_DIR>"
 git remote add origin https://github.com/Riteshpanda001/the-grandora-hotel-ai.git
 git push --force-with-lease=refs/heads/main:05f74ff4c2654b3fe0c0c46fa6487fb97f188031 origin main
 
-# Then sync D:\PROJECTS\The Grandora Hotel to match origin/main (preserving .env, data/, vector_store/, untracked reports):
-cd "d:\PROJECTS\The Grandora Hotel"
+# Then sync <WORKSPACE_ROOT> to match origin/main (preserving .env, data/, vector_store/, untracked reports):
+cd "<WORKSPACE_ROOT>"
 git fetch origin
 git checkout -B main origin/main
 

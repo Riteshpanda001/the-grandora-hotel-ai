@@ -13,8 +13,8 @@ FastAPI backend powering **The Grandora Hotel** (Brahmapur / Berhampur, Odisha),
   - `rate_limit.py`: Sliding-window per-client & user rate limiting.
   - `logging_config.py`: Structured logging with automatic secret/JWT redaction (`SensitiveDataFilter`).
 - **Database Layer (`app/db/`):** Thread-safe SQLite (`backend/data/grandora.db`, WAL mode, schema v7) with reentrant write locks, online backup/restore validation, and repositories for `inquiries`, `chat`, `feedback`, and `audit`.
-- **RAG Pipeline (`app/rag/`):** Indexes `knowledge_base/documents/The_Grandora_Hotel_Knowledge_Base.pdf` (`45` chunks) with `FastLocalEmbedding` (`384` dimensions) into NumPy/JSON vector storage (`backend/vector_store/`), paired with anti-hallucination prompt delimiters and grounded citations.
-- **Services (`app/services/`):** `ChatService`, `LLMService` (Gemini, Grok, OpenAI, deterministic fallback), `KnowledgeService`, and `EmailService` (STARTTLS/SSL SMTP + schema v7 durable `notification_dispatches` deduplication).
+- **RAG Pipeline (`app/rag/`):** Indexes `knowledge_base/documents/The_Grandora_Hotel_Knowledge_Base.pdf` (`45` chunks) with `FastLocalEmbedding` (`384` dimensions) into NumPy/JSON vector storage (`backend/vector_store/`). Includes deterministic Unicode, Hindi Devanagari, and Odia script normalization (`multilingual.py`) preserving guest queries and hotel entities, two-stage pre/post-normalization prompt-injection guardrails, and grounded citations (`85`-case deterministic retrieval benchmark passed `85/85`; `8/8` controlled live Hindi/Odia Gemini sample passed).
+- **Services (`app/services/`):** `ChatService`, `LLMService` (primary `gemini-3.5-flash-lite` with fallbacks `gemini-flash-lite-latest` and `gemini-3-flash-preview`, plus Grok/OpenAI/deterministic fallback), `KnowledgeService`, and `EmailService` (STARTTLS/SSL SMTP + schema v7 durable `notification_dispatches` deduplication).
 
 ---
 
@@ -29,7 +29,7 @@ backend/
 │   ├── core/                   # config.py, auth.py, security.py, rate_limit.py, logging_config.py
 │   ├── db/                     # database.py (SQLite v7) and domain repositories
 │   ├── models/                 # Pydantic schemas
-│   ├── rag/                    # Document loader/splitter, embeddings, vector store, retriever, prompt & pipeline
+│   ├── rag/                    # Document loader/splitter, embeddings, vector store, multilingual normalizer, retriever, prompt & pipeline
 │   ├── services/               # chat_service.py, llm_service.py, knowledge_service.py, email_service.py
 │   └── utils/                  # pdf_utils.py, response_formatter.py
 ├── data/                       # Untracked local runtime SQLite DB & backups (grandora.db)
@@ -81,4 +81,4 @@ python -m pytest backend/tests/ -v
 - **Rebuild Vector Index:**
   `python backend/scripts/rebuild_vector_store.py`
 
-See the root [README.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/README.md) and [docs/README.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/README.md) for full architecture, gateway, Supabase, and deployment guides.
+See the root [README.md](../README.md) and [docs/README.md](../docs/README.md) for full architecture, gateway, Supabase, and deployment guides.

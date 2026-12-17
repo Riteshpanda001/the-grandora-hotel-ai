@@ -39,4 +39,4 @@
 2. **Authorize Administrator Account Creation:** Provide the administrator email/name and approve running `python backend/scripts/manage_admin.py create --email <ADMIN_EMAIL> --name "<FULL_NAME>"` (password entered privately via terminal prompt).
 3. **Verify Supabase Dashboard Auth URLs & Settings:** Confirm `Confirm email`, `Secure email change`, `Secure password change`, Site URL, and `/auth/callback`, `/auth/confirm`, `/reset-password` redirects.
 4. **Configure External SMTP (If Inquiry/Status Emails Wanted):** Supply a valid Google App Password or SMTP relay into `backend/.env`.
-5. **Review Legal & Property Drafts:** Consult [HOTEL_MANAGEMENT_APPROVAL.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/management/HOTEL_MANAGEMENT_APPROVAL.md) for draft notices (`PENDING CONFIRMATION`, GST %, visitor room policy, official postal form).
+5. **Review Legal & Property Drafts:** Consult [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md) for draft notices (`PENDING CONFIRMATION`, GST %, visitor room policy, official postal form).

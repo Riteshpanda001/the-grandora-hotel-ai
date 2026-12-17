@@ -1,7 +1,7 @@
 # Complete Project Audit & Completion Percentage Report — The Grandora Hotel
 
 **Audit Date:** 2026-12-17  
-**Workspace:** `d:/PROJECTS/The Grandora Hotel`  
+**Workspace:** `<WORKSPACE_ROOT>`  
 **Stack:** React 19 + TypeScript + Vite 8 (`:3000` Express 4 API Gateway) | Python 3.14 + FastAPI (`:8000`) | SQLite 3 (WAL, Schema v7) | Supabase Auth (ES256 JWKS + RBAC) | RAG (`FastLocalEmbedding` 384D + Google Gemini `gemini-flash-latest`) | Docker Compose + GitHub Actions  
 **Scope Notice:** Strict non-destructive audit. Zero application source files, database schemas, records, backups, or Supabase configurations were altered during evaluation.
 
@@ -67,32 +67,32 @@ At the same time, **actual verified end-to-end functionality stands at 79.96%** 
 
 ### 4.1 Project Architecture & Folder Structure (5% — **93.75%**, Weighted **4.69**)
 - **Checklist (`7.5 / 8`):**
-  - `[1.0 | Verified]` Modular frontend components (`admin/`, `guest/`, `auth/`, `hotel/`, `assistant/`, `layout/`, `common/` — `25` components) with aligned routes in [App.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/App.tsx).
+  - `[1.0 | Verified]` Modular frontend components (`admin/`, `guest/`, `auth/`, `hotel/`, `assistant/`, `layout/`, `common/` — `25` components) with aligned routes in [App.tsx](../../../frontend/src/App.tsx).
   - `[1.0 | Verified]` Clean backend layered architecture (`api/`, `core/`, `db/`, `models/`, `rag/`, `services/`, `utils/`, `scripts/`, `tests/`) with **zero circular imports**.
-  - `[1.0 | Verified]` Consistent package barrels ([backend/app/api/__init__.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/api/__init__.py), [backend/app/services/__init__.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/services/__init__.py)) and TypeScript server/client configs.
-  - `[1.0 | Verified]` Express `:3000` gateway ([server.ts](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/server.ts)) cleanly separated from FastAPI `:8000` ([main.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/main.py)).
-  - `[1.0 | Verified]` Documentation modularized under `docs/` (`architecture/`, `guides/`, `management/`, `reports/*`) with [docs/README.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/README.md) and root [README.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/README.md).
+  - `[1.0 | Verified]` Consistent package barrels ([backend/app/api/__init__.py](../../../backend/app/api/__init__.py), [backend/app/services/__init__.py](../../../backend/app/services/__init__.py)) and TypeScript server/client configs.
+  - `[1.0 | Verified]` Express `:3000` gateway ([server.ts](../../../frontend/server.ts)) cleanly separated from FastAPI `:8000` ([main.py](../../../backend/app/main.py)).
+  - `[1.0 | Verified]` Documentation modularized under `docs/` (`architecture/`, `guides/`, `management/`, `reports/*`) with [docs/README.md](../../README.md) and root [README.md](../../../README.md).
   - `[1.0 | Verified]` `.gitignore` and `.dockerignore` keep active `.env`, `grandora.db*`, backups, and vector artifacts untracked.
   - `[0.5 | Verified]` Dependency hygiene: `pip check` reports `No broken requirements` and `npm audit` reports `0 vulnerabilities`, **but** `autoprefixer` and `@testing-library/user-event` remain unused in `frontend/package.json` and `sentence-transformers` is listed in `backend/requirements.txt` while inactive in TF-IDF mode.
-  - `[1.0 | Verified]` Test DB backup isolation (`_default_backups_dir()` in [database.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/db/database.py)) verified with `0` files leaked into `backend/data/backups/`.
+  - `[1.0 | Verified]` Test DB backup isolation (`_default_backups_dir()` in [database.py](../../../backend/app/db/database.py)) verified with `0` files leaked into `backend/data/backups/`.
 - **Remaining Tasks:** Remove unused packages (`autoprefixer`, `@testing-library/user-event`, or `sentence-transformers` if unneeded) with regenerated `package-lock.json` (`P3`).
 
 ### 4.2 Public Hotel Website (10% — **92.86%**, Weighted **9.29** | Verified **64.29%**)
 - **Checklist (`13.0 / 14`, `9 / 14` verified):**
-  - `[1.0 | Verified]` [Navbar.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/layout/Navbar.tsx): desktop/mobile menu, Escape focus return, role-aware Guest/Admin buttons (`App.test.tsx`, `HotelWebsiteStep4.test.tsx`).
-  - `[1.0 | Verified]` [HeroSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/hotel/HeroSection.tsx) (`HotelWebsiteStep4.test.tsx`).
-  - `[1.0 | Unverified]` [AboutSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/hotel/AboutSection.tsx): code implemented cleanly; lacks standalone component test & headless browser visual check.
-  - `[1.0 | Verified]` [RoomsSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/hotel/RoomsSection.tsx): 5 room categories, rate estimator, room inquiry preselection (`HotelWebsiteStep4.test.tsx`).
-  - `[1.0 | Unverified]` [DiningSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/hotel/DiningSection.tsx): code complete; unverified in headless browser / unit test.
-  - `[1.0 | Unverified]` [FacilitiesSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/hotel/FacilitiesSection.tsx): code complete; unverified in headless browser / unit test.
-  - `[1.0 | Unverified]` [GallerySection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/hotel/GallerySection.tsx): filterable gallery + lightbox modal implemented; unverified in headless browser / unit test.
-  - `[1.0 | Verified]` [ContactSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/hotel/ContactSection.tsx): Unicode name validation, `Asia/Kolkata` date checks, `90`-night max, occupancy bounds, `GRD-XXXXXX` confirmation (`HotelWebsiteStep4.test.tsx`).
-  - `[1.0 | Verified]` [PoliciesAndLocationSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/hotel/PoliciesAndLocationSection.tsx) (`HotelWebsiteStep4.test.tsx`).
-  - `[1.0 | Verified]` [Footer.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/layout/Footer.tsx): preserved dark footer, links, draft notice (`HotelWebsiteStep4.test.tsx`).
-  - `[0.5 | Verified]` [LegalPages.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/hotel/LegalPages.tsx): `/privacy-policy`, `/terms`, `/inquiry-policy`, `/404` work cleanly (`App.test.tsx`), **but content carries `DOCUMENT STATUS: DRAFT – Requires Hotel Management Approval`**.
-  - `[0.5 | Verified]` Hotel operational data ([knowledgeBase.ts](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/server/knowledgeBase.ts) & `/api/hotel-info` HTTP `200`): faithful to KB v4.0 without invented rates, pending written Hotel Management confirmation (`GST %`, Deluxe/Premium Wi-Fi, postal formatting).
+  - `[1.0 | Verified]` [Navbar.tsx](../../../frontend/src/components/layout/Navbar.tsx): desktop/mobile menu, Escape focus return, role-aware Guest/Admin buttons (`App.test.tsx`, `HotelWebsiteStep4.test.tsx`).
+  - `[1.0 | Verified]` [HeroSection.tsx](../../../frontend/src/components/hotel/HeroSection.tsx) (`HotelWebsiteStep4.test.tsx`).
+  - `[1.0 | Unverified]` [AboutSection.tsx](../../../frontend/src/components/hotel/AboutSection.tsx): code implemented cleanly; lacks standalone component test & headless browser visual check.
+  - `[1.0 | Verified]` [RoomsSection.tsx](../../../frontend/src/components/hotel/RoomsSection.tsx): 5 room categories, rate estimator, room inquiry preselection (`HotelWebsiteStep4.test.tsx`).
+  - `[1.0 | Unverified]` [DiningSection.tsx](../../../frontend/src/components/hotel/DiningSection.tsx): code complete; unverified in headless browser / unit test.
+  - `[1.0 | Unverified]` [FacilitiesSection.tsx](../../../frontend/src/components/hotel/FacilitiesSection.tsx): code complete; unverified in headless browser / unit test.
+  - `[1.0 | Unverified]` [GallerySection.tsx](../../../frontend/src/components/hotel/GallerySection.tsx): filterable gallery + lightbox modal implemented; unverified in headless browser / unit test.
+  - `[1.0 | Verified]` [ContactSection.tsx](../../../frontend/src/components/hotel/ContactSection.tsx): Unicode name validation, `Asia/Kolkata` date checks, `90`-night max, occupancy bounds, `GRD-XXXXXX` confirmation (`HotelWebsiteStep4.test.tsx`).
+  - `[1.0 | Verified]` [PoliciesAndLocationSection.tsx](../../../frontend/src/components/hotel/PoliciesAndLocationSection.tsx) (`HotelWebsiteStep4.test.tsx`).
+  - `[1.0 | Verified]` [Footer.tsx](../../../frontend/src/components/layout/Footer.tsx): preserved dark footer, links, draft notice (`HotelWebsiteStep4.test.tsx`).
+  - `[0.5 | Verified]` [LegalPages.tsx](../../../frontend/src/components/hotel/LegalPages.tsx): `/privacy-policy`, `/terms`, `/inquiry-policy`, `/404` work cleanly (`App.test.tsx`), **but content carries `DOCUMENT STATUS: DRAFT – Requires Hotel Management Approval`**.
+  - `[0.5 | Verified]` Hotel operational data ([knowledgeBase.ts](../../../frontend/server/knowledgeBase.ts) & `/api/hotel-info` HTTP `200`): faithful to KB v4.0 without invented rates, pending written Hotel Management confirmation (`GST %`, Deluxe/Premium Wi-Fi, postal formatting).
   - `[1.0 | Unverified]` Mobile responsiveness (`320px–1920px` Tailwind classes present, not tested in live browser).
-  - `[1.0 | Verified]` SEO & meta: Schema.org JSON-LD `Hotel` in [index.html](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/index.html), `useDocumentMeta`, `/robots.txt` (`200`), `/sitemap.xml` (`200`).
+  - `[1.0 | Verified]` SEO & meta: Schema.org JSON-LD `Hotel` in [index.html](../../../frontend/index.html), `useDocumentMeta`, `/robots.txt` (`200`), `/sitemap.xml` (`200`).
 - **Remaining Tasks:** Obtain management approval for draft policies/rates (`P0`); run live headless browser verification across `320px–1920px` and add unit tests for About/Dining/Facilities/Gallery (`P2`).
 
 ### 4.3 RAG AI Assistant (15% — **86.11%**, Weighted **12.92** | Verified **94.44%**)
@@ -103,12 +103,12 @@ At the same time, **actual verified end-to-end functionality stands at 79.96%** 
   - `[1.0 | Verified]` `FastLocalEmbedding` (`384` dimensions, deterministic corpus signature & incremental refit).
   - `[1.0 | Verified]` Atomic persistence & load validation (`grandora_embeddings.npy`, `grandora_index.json`, `store_info.json`).
   - `[0.5 | Verified]` Hybrid retrieval & reranking (`TheGrandoraRetriever`): `11/13` cases in `rag_eval_dataset.json` passed at **`2.27–7.87 ms`** latency, **but** compound query `lang_hindi_english_query` (`"What is the standard check-in time and Deluxe Room rate?"`) returned pages `[5, 6, 8]` missing Deluxe rate page `4` (`terms_ok=False`), and `prompt_injection_secret` matched `4` lexical chunks before prompt guardrail rejection.
-  - `[1.0 | Verified]` Grounded prompt template & delimiter neutralization ([prompt_template.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/rag/prompt_template.py)).
+  - `[1.0 | Verified]` Grounded prompt template & delimiter neutralization ([prompt_template.py](../../../backend/app/rag/prompt_template.py)).
   - `[0.5 | Unverified Live Answer]` Gemini LLM integration (`LLMService` `gemini-flash-latest`): initialized cleanly, **but live probe on 2026-12-17 failed `3/3` attempts (`ServerError` / upstream `503`)**; Grok optional fallback key remains invalid/unverified.
   - `[1.0 | Verified]` SSE streaming & abort cancellation (`rag_pipeline.py`, `llm_service.py`, `AiAssistantDrawer.test.tsx`).
   - `[1.0 | Verified]` Source citations (`chunk_id`, `document_name`, `page_number`, `score`).
   - `[1.0 | Verified]` Persistent SQLite conversation history & TTL/tombstones (`chat_sessions`, `chat_messages`).
-  - `[1.0 | Verified]` Multi-conversation management UI ([AiAssistantDrawer.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/assistant/AiAssistantDrawer.tsx) — New Chat, Previous Conversations, switch, confirmation-guarded delete).
+  - `[1.0 | Verified]` Multi-conversation management UI ([AiAssistantDrawer.tsx](../../../frontend/src/components/assistant/AiAssistantDrawer.tsx) — New Chat, Previous Conversations, switch, confirmation-guarded delete).
   - `[0.5 | Verified]` Multilingual support: **English input + `preferred_language`** (`English`, `Hindi`, `Odia`, `Bengali`, `Telugu`) translates output via LLM prompt, **but native non-ASCII script queries** (e.g., Hindi Devanagari `होटल में चेक-इन का समय क्या है?`) score `0` chunks in TF-IDF retrieval over English PDFs (`lang_hindi_devanagari_query` returned `0` sources).
   - `[1.0 | Verified]` Feedback submission & `(session_id, message_id)` deduplication (`test_rag_assistant_step3.py`).
   - `[1.0 | Verified]` Unknown-question anti-hallucination guardrail (`3.3ms` unavailable response for helipad query).
@@ -119,12 +119,12 @@ At the same time, **actual verified end-to-end functionality stands at 79.96%** 
 
 ### 4.4 Guest Authentication & Dashboard (10% — **100.0% Implemented** / **40.0% Real Non-Mocked Verified**, Weighted **10.00**)
 - **Checklist (`15.0 / 15` implemented, `6 / 15` real non-mocked verified):**
-  - `[1.0 | Unverified Live]` Guest registration (`/register`, [GuestAuthModal.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/auth/GuestAuthModal.tsx)) — mocked Vitest verified (`GuestAuthStep5A.test.tsx`); live hosted browser signup unverified.
+  - `[1.0 | Unverified Live]` Guest registration (`/register`, [GuestAuthModal.tsx](../../../frontend/src/components/auth/GuestAuthModal.tsx)) — mocked Vitest verified (`GuestAuthStep5A.test.tsx`); live hosted browser signup unverified.
   - `[1.0 | Unverified Live]` Email verification pending screen & resend (`mailer_autoconfirm=false` confirmed on Supabase; live inbox link verification unexecuted).
   - `[1.0 | Unverified Live]` Guest login & logout (`/login`, state clearing) — mocked Vitest verified.
   - `[1.0 | Unverified Live]` Password recovery & `/reset-password` — mocked Vitest verified.
   - `[1.0 | Unverified Live]` Authenticated password change — mocked Vitest verified.
-  - `[1.0 | Unverified Live]` Secure email change ([GuestDashboard.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/guest/GuestDashboard.tsx), retains read-only verified email until confirmed) — mocked Vitest verified.
+  - `[1.0 | Unverified Live]` Secure email change ([GuestDashboard.tsx](../../../frontend/src/components/guest/GuestDashboard.tsx), retains read-only verified email until confirmed) — mocked Vitest verified.
   - `[1.0 | Unverified Live]` Session persistence & automatic expired token refresh (`AuthContext.tsx`) — mocked Vitest verified (`AuthRouting.test.tsx`).
   - `[1.0 | Verified]` Protected routes (`/dashboard`, `/guest/dashboard`, open-redirect guard in `redirect.ts`, `robots.txt` disallows).
   - `[1.0 | Unverified Live]` Guest profile update (`fullName`, `phone` with locked `userId`, `role`, `email`) — mocked Vitest verified (`GuestDashboardStep5B.test.tsx`).
@@ -138,13 +138,13 @@ At the same time, **actual verified end-to-end functionality stands at 79.96%** 
 
 ### 4.5 Admin Dashboard (10% — **100.0%**, Weighted **10.00** | Verified **90.91%**)
 - **Checklist (`11.0 / 11` implemented, `10 / 11` verified):**
-  - `[1.0 | Verified]` Admin login ([AdminLoginPage.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/auth/AdminLoginPage.tsx)) & `AdminProtectedRoute` (`thegrandorahotel@gmail.com` live verified by owner + `test_admin_provisioning.py`).
-  - `[1.0 | Verified]` **Inquiries Section** ([AdminDashboard.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/admin/AdminDashboard.tsx)): server pagination (`X-Total-Count`), multi-filter search, status updates, archive/restore confirmations, detail modal (`AdminDashboardStep6A.test.tsx`, `test_admin_dashboard_step6a.py`, owner verified post-502 fix).
-  - `[1.0 | Verified]` **AI Feedback Section** ([AdminFeedbackSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/admin/AdminFeedbackSection.tsx)): KPIs, `positive/total*100` satisfaction calculation, rating/date filters, pagination, privacy-redacted IDs (`AdminFeedbackAnalyticsStep6B.test.tsx`, `test_feedback_analytics_step6b.py`, owner verified).
-  - `[1.0 | Verified]` **Analytics Section** ([AdminAnalyticsSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/admin/AdminAnalyticsSection.tsx)): full-DB aggregations (`/api/inquiries/analytics`, `/api/feedback/summary`), status/room/type distributions, daily trends, date validation (`AdminFeedbackAnalyticsStep6B.test.tsx`, owner verified).
-  - `[1.0 | Verified]` **Knowledge Base Section** ([AdminKnowledgeSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/admin/AdminKnowledgeSection.tsx)): readiness diagnostics, filename-only doc list, live retrieval test, atomic rebuild (`AdminKnowledgeStep6C.test.tsx`, `test_knowledge_step6c.py`, owner verified).
-  - `[1.0 | Verified]` **Audit Logs Section** ([AdminAuditLogsSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/admin/AdminAuditLogsSection.tsx)): read-only pagination, action/date/search filters, detail modal, formula-safe CSV export (`AdminAuditHealthStep6D.test.tsx`, `test_audit_health_step6d.py`, owner verified).
-  - `[1.0 | Verified]` **System Health Section** ([AdminSystemHealthSection.tsx](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/components/admin/AdminSystemHealthSection.tsx)): backend, SQLite, RAG, provider config, sanitized last index error (`AdminAuditHealthStep6D.test.tsx`, owner verified).
+  - `[1.0 | Verified]` Admin login ([AdminLoginPage.tsx](../../../frontend/src/components/auth/AdminLoginPage.tsx)) & `AdminProtectedRoute` (`thegrandorahotel@gmail.com` live verified by owner + `test_admin_provisioning.py`).
+  - `[1.0 | Verified]` **Inquiries Section** ([AdminDashboard.tsx](../../../frontend/src/components/admin/AdminDashboard.tsx)): server pagination (`X-Total-Count`), multi-filter search, status updates, archive/restore confirmations, detail modal (`AdminDashboardStep6A.test.tsx`, `test_admin_dashboard_step6a.py`, owner verified post-502 fix).
+  - `[1.0 | Verified]` **AI Feedback Section** ([AdminFeedbackSection.tsx](../../../frontend/src/components/admin/AdminFeedbackSection.tsx)): KPIs, `positive/total*100` satisfaction calculation, rating/date filters, pagination, privacy-redacted IDs (`AdminFeedbackAnalyticsStep6B.test.tsx`, `test_feedback_analytics_step6b.py`, owner verified).
+  - `[1.0 | Verified]` **Analytics Section** ([AdminAnalyticsSection.tsx](../../../frontend/src/components/admin/AdminAnalyticsSection.tsx)): full-DB aggregations (`/api/inquiries/analytics`, `/api/feedback/summary`), status/room/type distributions, daily trends, date validation (`AdminFeedbackAnalyticsStep6B.test.tsx`, owner verified).
+  - `[1.0 | Verified]` **Knowledge Base Section** ([AdminKnowledgeSection.tsx](../../../frontend/src/components/admin/AdminKnowledgeSection.tsx)): readiness diagnostics, filename-only doc list, live retrieval test, atomic rebuild (`AdminKnowledgeStep6C.test.tsx`, `test_knowledge_step6c.py`, owner verified).
+  - `[1.0 | Verified]` **Audit Logs Section** ([AdminAuditLogsSection.tsx](../../../frontend/src/components/admin/AdminAuditLogsSection.tsx)): read-only pagination, action/date/search filters, detail modal, formula-safe CSV export (`AdminAuditHealthStep6D.test.tsx`, `test_audit_health_step6d.py`, owner verified).
+  - `[1.0 | Verified]` **System Health Section** ([AdminSystemHealthSection.tsx](../../../frontend/src/components/admin/AdminSystemHealthSection.tsx)): backend, SQLite, RAG, provider config, sanitized last index error (`AdminAuditHealthStep6D.test.tsx`, owner verified).
   - `[1.0 | Verified]` Backend RBAC enforcement (`401`/`403`) across all admin endpoints (`test_auth_rbac.py`, `test_security_hardening.py`, live `:3000` unauth `401`).
   - `[1.0 | Verified]` Loading, retry, empty, and error states preventing misleading zero KPIs on HTTP error.
   - `[1.0 | Verified]` Session refresh & expired-session `401` redirect handling (`AuthRouting.test.tsx`).
@@ -170,7 +170,7 @@ At the same time, **actual verified end-to-end functionality stands at 79.96%** 
   - `[1.0 | Verified]` Supabase invitation email (previously confirmed received by user).
   - `[0.5 | Unverified Live]` Supabase password recovery & secure email-change emails (code wired; live mail delivery untested here).
   - `[0.0 | Verified Absent]` Backend `SMTP_*` environment configuration (`backend/.env` contains `0` `SMTP_*` keys; `EmailService.is_configured == False`).
-  - `[0.5 | Unverified Live]` Guest inquiry acknowledgement ([email_service.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/services/email_service.py) implemented + mocked `smtplib` tests pass; unconfigured in `.env`).
+  - `[0.5 | Unverified Live]` Guest inquiry acknowledgement ([email_service.py](../../../backend/app/services/email_service.py) implemented + mocked `smtplib` tests pass; unconfigured in `.env`).
   - `[0.5 | Unverified Live]` Administrator inquiry alert email (implemented + mocked tests; unconfigured in `.env`).
   - `[0.5 | Unverified Live]` Inquiry status-change guest notification (`PATCH /api/inquiries/{ref}` atomic diff check implemented + mocked tests; unconfigured in `.env`).
   - `[1.0 | Verified]` Durable `notification_dispatches` table (`v7`), CR/LF header sanitization, STARTTLS/SSL transport logic, and non-blocking error handling (`test_email_notifications.py`).
@@ -203,11 +203,11 @@ At the same time, **actual verified end-to-end functionality stands at 79.96%** 
   - **Missing (`0` points):** Automated end-to-end headless browser test suite (Playwright/Cypress/Chrome DevTools visual + live Supabase E2E).
 
 ### 4.12 Documentation (3% — **83.33%**, Weighted **2.50** | Verified **100.0%**)
-- Root [README.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/README.md), [backend/README.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/README.md), [docs/README.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/README.md), architecture/API specs, and setup guides (`DEPLOYMENT_GUIDE.md`, `SUPABASE_SETUP_GUIDE.md`, `EMAIL_SETUP_GUIDE.md`, `BACKUP_RESTORE_GUIDE.md`) accurately reflect the current structure, `schema v7`, and `45` chunks with **0 broken markdown `.md` links**.
+- Root [README.md](../../../README.md), [backend/README.md](../../../backend/README.md), [docs/README.md](../../README.md), architecture/API specs, and setup guides (`DEPLOYMENT_GUIDE.md`, `SUPABASE_SETUP_GUIDE.md`, `EMAIL_SETUP_GUIDE.md`, `BACKUP_RESTORE_GUIDE.md`) accurately reflect the current structure, `schema v7`, and `45` chunks with **0 broken markdown `.md` links**.
 - **Deductions (`10.0 / 12`):** `docs/reports/testing/TEST_REPORT.md` reflects the `2026-12-16` snapshot (`120 + 72 = 192` tests and prior Supabase `526`), missing standalone `PROJECT_STRUCTURE_OPTIMIZATION_REPORT.md` (`0` pts), and older historical phase reports cite pre-reorganization flat component paths (`0.5` pts — mitigated by notice in `docs/README.md`).
 
 ### 4.13 Production Deployment Readiness (7% — **42.86%**, Weighted **3.00** | Verified **78.57%**)
-- **Ready (`4.5` pts):** Production multi-stage `frontend/Dockerfile` (`node:22-alpine`), non-root `backend/Dockerfile`, private-backend [docker-compose.yml](file:///d:/PROJECTS/The%20Grandora%20Hotel/docker-compose.yml) with named persistent volumes (`grandora_data`, `grandora_vector_store`), [ci.yml](file:///d:/PROJECTS/The%20Grandora%20Hotel/.github/workflows/ci.yml), and deployment documentation.
+- **Ready (`4.5` pts):** Production multi-stage `frontend/Dockerfile` (`node:22-alpine`), non-root `backend/Dockerfile`, private-backend [docker-compose.yml](../../../docker-compose.yml) with named persistent volumes (`grandora_data`, `grandora_vector_store`), [ci.yml](../../../.github/workflows/ci.yml), and deployment documentation.
 - **Incomplete / Blockers (`4 × 0.5` + `6 × 0`):** Local `.env` values still set for `localhost:3000`/`development`; Supabase production HTTPS redirect URLs not yet configured; live HTTPS TLS reverse proxy (`proxy_buffering off` for SSE) not deployed; `SMTP_*` keys missing in `backend/.env`; `e4c066c` historical data files + uncommitted changes block public GitHub push; Hotel Management approval pending; Gemini hit transient `503` live error; no Redis for multi-instance rate limiting/caching or automated offsite backup cron/monitoring.
 
 ---
@@ -252,7 +252,7 @@ At the same time, **actual verified end-to-end functionality stands at 79.96%** 
 
 ### P0 — Critical Launch Blockers
 1. **Clean Git Repository & History (`e4c066c`):** Rewrite history (`git filter-repo`) to remove legacy `backend/data/*.json`, `backend/vector_store/inquiries.db`, and `.bak` commits from `e4c066c`, stage verified changes intentionally, and verify `git log` contains zero private data files before pushing to GitHub.
-2. **Hotel Management Written Sign-Off:** Obtain sign-off on [HOTEL_MANAGEMENT_APPROVAL.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/management/HOTEL_MANAGEMENT_APPROVAL.md) (`GST %`, Deluxe/Premium Wi-Fi, extra bed/day-use rules, official postal format, legal drafts), update `The_Grandora_Hotel_Knowledge_Base.pdf` + `knowledgeBase.ts`, and rebuild the vector index.
+2. **Hotel Management Written Sign-Off:** Obtain sign-off on [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md) (`GST %`, Deluxe/Premium Wi-Fi, extra bed/day-use rules, official postal format, legal drafts), update `The_Grandora_Hotel_Knowledge_Base.pdf` + `knowledgeBase.ts`, and rebuild the vector index.
 3. **Production Hosting, HTTPS & Supabase Domain Redirects:** Deploy behind HTTPS reverse proxy (`proxy_buffering off;` on `/api/chat/stream`), switch `ENVIRONMENT=production`, explicit HTTPS `CORS_ORIGINS`, `TRUST_PROXY=true`, and configure HTTPS site/redirect URLs in Supabase Dashboard.
 
 ### P1 — High Priority

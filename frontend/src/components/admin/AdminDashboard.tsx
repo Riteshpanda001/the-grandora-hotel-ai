@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { useDocumentMeta } from '../../hooks/useDocumentMeta.ts';
+import { useFocusTrap } from '../../hooks/useFocusTrap.ts';
+import { formatHumanReadableDate, formatRoomDisplayName } from '../../lib/inquiryValidation.ts';
 import {
   ShieldCheck,
   LogOut,
@@ -16,6 +18,7 @@ import {
   ExternalLink,
   Loader2,
   AlertCircle,
+  AlertTriangle,
   Calendar,
   Mail,
   Phone,
@@ -27,6 +30,9 @@ import {
   BookOpen,
   ClipboardList,
   Activity,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { AdminFeedbackSection } from './AdminFeedbackSection.tsx';
 import { AdminAnalyticsSection } from './AdminAnalyticsSection.tsx';
@@ -65,10 +71,25 @@ interface PendingStatusConfirmation {
   referenceId: string;
   guestName: string;
   currentStatus: string;
-  nextStatus: 'Confirmed' | 'Archived' | 'Pending Confirmation';
+  nextStatus: 'Confirmed' | 'Contacted' | 'Archived' | 'Pending Confirmation';
   actionTitle: string;
   actionDescription: string;
 }
+
+type AdminSectionId = 'inquiries' | 'feedback' | 'analytics' | 'knowledge' | 'audit' | 'health';
+
+const ADMIN_NAV_ITEMS: Array<{
+  id: AdminSectionId;
+  label: string;
+  icon: typeof FileText;
+}> = [
+  { id: 'inquiries', label: 'Inquiries', icon: FileText },
+  { id: 'feedback', label: 'AI Feedback', icon: MessageSquare },
+  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { id: 'knowledge', label: 'Knowledge Base', icon: BookOpen },
+  { id: 'audit', label: 'Audit Logs', icon: ClipboardList },
+  { id: 'health', label: 'System Health', icon: Activity },
+];
 
 const PAGE_SIZE = 10;
 
@@ -113,14 +134,40 @@ export function AdminDashboard() {
   // Action lock & confirmation modal
   const [actionInProgress, setActionInProgress] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<PendingStatusConfirmation | null>(null);
-  const [activeSection, setActiveSection] = useState<
-    'inquiries' | 'feedback' | 'analytics' | 'knowledge' | 'audit' | 'health'
-  >('inquiries');
+  const [activeSection, setActiveSection] = useState<AdminSectionId>('inquiries');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const isMountedRef = useRef(true);
   const fetchAbortRef = useRef<AbortController | null>(null);
   const detailAbortRef = useRef<AbortController | null>(null);
   const actionInFlightRef = useRef<string | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const detailModalRef = useRef<HTMLDivElement | null>(null);
+  const confirmDialogRef = useRef<HTMLDivElement | null>(null);
+  const detailTriggerRef = useRef<HTMLElement | null>(null);
+  const confirmTriggerRef = useRef<HTMLElement | null>(null);
+
+  useFocusTrap(Boolean(selectedInquiry) && !confirmDialog, detailModalRef);
+  useFocusTrap(Boolean(confirmDialog), confirmDialogRef);
+  useFocusTrap(mobileSidebarOpen, sidebarRef);
+
+  const closeDetailModal = useCallback(() => {
+    detailAbortRef.current?.abort();
+    setSelectedInquiry(null);
+    requestAnimationFrame(() => detailTriggerRef.current?.focus());
+  }, []);
+
+  const closeConfirmDialog = useCallback(() => {
+    setConfirmDialog(null);
+    requestAnimationFrame(() => confirmTriggerRef.current?.focus());
+  }, []);
+
+  const closeMobileSidebar = useCallback(() => {
+    setMobileSidebarOpen(false);
+    requestAnimationFrame(() => mobileMenuButtonRef.current?.focus());
+  }, []);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -183,22 +230,25 @@ export function AdminDashboard() {
     }
   }, []);
 
-  // Escape key closes confirmation dialog first, then detail modal
+  // Escape key closes confirmation dialog first, then detail modal, then mobile sidebar drawer
   useEffect(() => {
-    if (!confirmDialog && !selectedInquiry) return;
+    if (!confirmDialog && !selectedInquiry && !mobileSidebarOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (confirmDialog) {
-          setConfirmDialog(null);
+          if (!actionInFlightRef.current) {
+            closeConfirmDialog();
+          }
         } else if (selectedInquiry) {
-          detailAbortRef.current?.abort();
-          setSelectedInquiry(null);
+          closeDetailModal();
+        } else if (mobileSidebarOpen) {
+          closeMobileSidebar();
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmDialog, selectedInquiry]);
+  }, [confirmDialog, selectedInquiry, mobileSidebarOpen, closeConfirmDialog, closeDetailModal, closeMobileSidebar]);
 
   const getSortParams = useCallback((): { sort_by: string; sort_order: string } => {
     switch (sortBy) {
@@ -419,6 +469,7 @@ export function AdminDashboard() {
       }
       setActionSuccess(`Inquiry ${referenceId} updated to "${newStatus}".`);
       setConfirmDialog(null);
+      requestAnimationFrame(() => confirmTriggerRef.current?.focus());
       await fetchData();
     } catch (err) {
       if (isMountedRef.current) {
@@ -434,8 +485,17 @@ export function AdminDashboard() {
 
   const requestSensitiveStatusChange = (
     inquiry: InquiryRecord,
-    nextStatus: 'Confirmed' | 'Archived' | 'Pending Confirmation'
+    nextStatus: 'Confirmed' | 'Contacted' | 'Archived' | 'Pending Confirmation',
+    triggerEl?: HTMLElement | null
   ) => {
+    // Prevent switching target inquiry or dispatching duplicate dialogs while confirmation/processing is active
+    if (confirmDialog || actionInProgress || actionInFlightRef.current) return;
+    if (inquiry.status.toLowerCase() === nextStatus.toLowerCase()) return;
+
+    if (triggerEl) {
+      confirmTriggerRef.current = triggerEl;
+    }
+
     if (nextStatus === 'Archived') {
       setConfirmDialog({
         referenceId: inquiry.referenceId,
@@ -462,6 +522,19 @@ export function AdminDashboard() {
       return;
     }
 
+    if (nextStatus === 'Contacted') {
+      setConfirmDialog({
+        referenceId: inquiry.referenceId,
+        guestName: inquiry.fullName,
+        currentStatus: inquiry.status,
+        nextStatus: 'Contacted',
+        actionTitle: 'Mark Inquiry Contacted',
+        actionDescription:
+          'Confirm that Front Desk staff have contacted the guest regarding availability or inquiry details.',
+      });
+      return;
+    }
+
     setConfirmDialog({
       referenceId: inquiry.referenceId,
       guestName: inquiry.fullName,
@@ -474,7 +547,10 @@ export function AdminDashboard() {
   };
 
   // Inspect single inquiry from backend endpoint for freshest details & ownership verification
-  const handleOpenDetails = async (inquiry: InquiryRecord) => {
+  const handleOpenDetails = async (inquiry: InquiryRecord, triggerEl?: HTMLElement | null) => {
+    if (triggerEl) {
+      detailTriggerRef.current = triggerEl;
+    }
     setSelectedInquiry(inquiry);
     const token = session?.access_token;
     if (!token) return;
@@ -585,74 +661,241 @@ export function AdminDashboard() {
     return 'bg-gray-100 text-gray-700 border-gray-300';
   };
 
+  const currentSectionLabel =
+    ADMIN_NAV_ITEMS.find((item) => item.id === activeSection)?.label || 'Administrator Console';
+
+  const handleSelectSection = (sectionId: AdminSectionId) => {
+    setActiveSection(sectionId);
+    setMobileSidebarOpen(false);
+  };
+
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#1B1F27] flex flex-col">
-      {/* Top Admin Navbar */}
-      <header className="bg-[#1F3A5F] border-b border-[#B08D57]/40 text-white sticky top-0 z-30 shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
+    <div className="min-h-screen bg-[#F8F9FA] text-[#1B1F27] flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2 focus:rounded-md focus:bg-[#1F3A5F] focus:text-white focus:border focus:border-[#E5C996] focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
+      {/* Mobile Sidebar Backdrop */}
+      {mobileSidebarOpen && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
+          onClick={closeMobileSidebar}
+        />
+      )}
+
+      {/* Collapsible Administrator Sidebar & Mobile Drawer */}
+      <aside
+        id="admin-sidebar"
+        ref={sidebarRef}
+        aria-label="Administrator console sidebar"
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#1F3A5F] text-white border-r border-[#B08D57]/40 shadow-xl transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 ${
+          mobileSidebarOpen ? 'translate-x-0 w-72' : '-translate-x-full lg:translate-x-0'
+        } ${sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'}`}
+      >
+        {/* Sidebar Header: Brand + Collapse/Close controls */}
+        <div className="h-16 px-3.5 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/assets/grandora-crest-clean.png"
               alt="The Grandora Hotel Crest"
               className="h-8 w-auto object-contain shrink-0"
             />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-serif font-bold tracking-wide text-white text-sm sm:text-base truncate">
-                  The Grandora Hotel
-                </span>
-                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#B08D57]/30 text-[#E5C996] border border-[#B08D57]/60 shrink-0">
-                  <ShieldCheck aria-hidden="true" className="w-3 h-3 text-[#E5C996]" />
-                  Administrator
-                </span>
-              </div>
-              <p className="text-[11px] text-gray-300 truncate">Management &amp; Inquiry Portal</p>
+            <div className={`min-w-0 ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
+              <p className="font-serif font-bold tracking-wide text-white text-sm truncate">
+                The Grandora Hotel
+              </p>
+              <p className="text-[10px] uppercase tracking-widest text-[#E5C996] truncate">
+                Admin Console
+              </p>
             </div>
           </div>
 
-          <nav aria-label="Administrator navigation" className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((prev) => !prev)}
+            aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="hidden lg:inline-flex p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C996]"
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen aria-hidden="true" className="w-4 h-4 text-[#E5C996]" />
+            ) : (
+              <PanelLeftClose aria-hidden="true" className="w-4 h-4 text-[#E5C996]" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={closeMobileSidebar}
+            aria-label="Close navigation menu"
+            className="lg:hidden p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C996]"
+          >
+            <X aria-hidden="true" className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Navigation Links */}
+        <nav aria-label="Admin console sections" className="flex-1 overflow-y-auto px-2.5 py-4">
+          <div
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label="Administrator dashboard views"
+            className="space-y-1.5"
+          >
+            {ADMIN_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isSelected = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  aria-current={isSelected ? 'page' : undefined}
+                  title={item.label}
+                  onClick={() => handleSelectSection(item.id)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C996] ${
+                    sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''
+                  } ${
+                    isSelected
+                      ? 'bg-[#B08D57]/25 text-white border border-[#E5C996]/60 shadow-xs'
+                      : 'text-white/80 hover:text-white hover:bg-white/10 border border-transparent'
+                  }`}
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className={`w-4 h-4 shrink-0 ${isSelected ? 'text-[#E5C996]' : 'text-[#E5C996]/80'}`}
+                  />
+                  <span className={`truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* Sidebar Footer: Quick Links, Admin Profile & Sign Out */}
+        <div className="p-3 border-t border-white/15 space-y-2.5 shrink-0 bg-[#182E4D]">
+          <div className={`flex items-center gap-2.5 ${sidebarCollapsed ? 'lg:justify-center' : ''}`}>
+            <div className="w-8 h-8 rounded-full bg-[#1F3A5F] border border-[#E5C996] flex items-center justify-center text-white text-xs font-serif font-bold shrink-0">
+              {user?.user_metadata?.full_name?.charAt(0).toUpperCase() ||
+                user?.email?.charAt(0).toUpperCase() ||
+                'A'}
+            </div>
+            <div className={`min-w-0 ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>
+              <p className="text-xs font-semibold text-white truncate">
+                {user?.user_metadata?.full_name || 'Grandora Administrator'}
+              </p>
+              <p className="text-[11px] text-white/75 truncate">{user?.email}</p>
+            </div>
+          </div>
+
+          <div className={`flex flex-col gap-1.5 ${sidebarCollapsed ? 'lg:items-center' : ''}`}>
             <Link
               to="/dashboard"
-              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-gray-200 hover:text-white hover:bg-white/10 transition-colors"
+              title="Guest Portal"
+              className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium text-white/85 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C996] ${
+                sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''
+              }`}
             >
-              Guest Portal
+              <ShieldCheck aria-hidden="true" className="w-3.5 h-3.5 text-[#E5C996] shrink-0" />
+              <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>Guest Portal</span>
             </Link>
 
             <Link
               to="/"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-gray-200 hover:text-white hover:bg-white/10 transition-colors"
+              title="View Hotel Site"
+              className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium text-white/85 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C996] ${
+                sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''
+              }`}
             >
-              <span className="hidden sm:inline">View Hotel Site</span>
-              <span className="sm:hidden">Site</span>
-              <ExternalLink aria-hidden="true" className="w-3 h-3" />
+              <ExternalLink aria-hidden="true" className="w-3.5 h-3.5 text-[#E5C996] shrink-0" />
+              <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>View Hotel Site</span>
             </Link>
-
-            <div className="h-6 w-px bg-white/20 hidden md:block" />
-
-            <div className="text-right hidden lg:block">
-              <p className="text-xs font-semibold text-white truncate max-w-[160px]">
-                {user?.user_metadata?.full_name || 'Administrator'}
-              </p>
-              <p className="text-[10px] text-gray-300 truncate max-w-[160px]">{user?.email}</p>
-            </div>
 
             <button
               type="button"
+              title="Sign Out"
               onClick={async () => {
                 await signOut();
                 navigate('/admin/login?logged_out=true', { replace: true });
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-red-600/85 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+              className={`w-full inline-flex items-center gap-2 px-2.5 py-2 rounded-md bg-red-600/90 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C996] ${
+                sidebarCollapsed ? 'lg:justify-center lg:px-2' : 'justify-center'
+              }`}
             >
-              <LogOut aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>Log Out</span>
+              <LogOut aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+              <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>Sign Out</span>
             </button>
-          </nav>
+          </div>
         </div>
-      </header>
+      </aside>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full space-y-6">
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Utility Header */}
+        <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-xs">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                ref={mobileMenuButtonRef}
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-expanded={mobileSidebarOpen}
+                aria-controls="admin-sidebar"
+                aria-label="Open admin navigation"
+                className="lg:hidden p-2 rounded-md border border-gray-300 text-[#1F3A5F] hover:bg-gray-100 cursor-pointer shrink-0"
+              >
+                <Menu aria-hidden="true" className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-serif font-bold tracking-wide text-[#1F3A5F] text-sm sm:text-base truncate">
+                    {currentSectionLabel}
+                  </span>
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#FFF7E6] text-[#744210] border border-[#E3B35A] shrink-0">
+                    <ShieldCheck aria-hidden="true" className="w-3 h-3 text-[#8A6A35]" />
+                    Administrator
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#4A5260] truncate">
+                  The Grandora Hotel · Management &amp; Operations
+                </p>
+              </div>
+            </div>
+
+            <nav aria-label="Administrator header actions" className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <Link
+                to="/"
+                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-gray-300 text-xs font-medium text-[#1F3A5F] hover:bg-gray-50 transition-colors"
+              >
+                <span>View Hotel Site</span>
+                <ExternalLink aria-hidden="true" className="w-3 h-3" />
+              </Link>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  await signOut();
+                  navigate('/admin/login?logged_out=true', { replace: true });
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <LogOut aria-hidden="true" className="w-3.5 h-3.5" />
+                <span>Log Out</span>
+              </button>
+            </nav>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 w-full space-y-6">
         {/* Admin Account Information Card */}
         <section
           aria-label="Administrator account information"
@@ -674,19 +917,19 @@ export function AdminDashboard() {
                   Verified Admin Role
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-0.5 break-all">
+              <p className="text-xs text-gray-600 mt-0.5 break-all">
                 {user?.email} · UUID:{' '}
                 <code className="font-mono text-gray-700 text-[11px]">{user?.id}</code>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 text-xs text-gray-500 border-t md:border-t-0 pt-3 md:pt-0 border-gray-100 shrink-0">
+          <div className="flex items-center gap-4 text-xs text-gray-600 border-t md:border-t-0 pt-3 md:pt-0 border-gray-100 shrink-0">
             <div>
-              <span className="text-[10px] text-gray-400 uppercase font-semibold block">
+              <span className="text-[10px] text-gray-500 uppercase font-semibold block">
                 Session Started
               </span>
-              <span className="font-medium text-gray-700">
+              <span className="font-medium text-gray-800">
                 {user?.last_sign_in_at
                   ? new Date(user.last_sign_in_at).toLocaleTimeString([], {
                       hour: '2-digit',
@@ -697,108 +940,13 @@ export function AdminDashboard() {
             </div>
             <div className="h-7 w-px bg-gray-200" />
             <div>
-              <span className="text-[10px] text-gray-400 uppercase font-semibold block">RBAC Scope</span>
+              <span className="text-[10px] text-gray-500 uppercase font-semibold block">RBAC Scope</span>
               <span className="font-medium text-emerald-700 font-mono text-[11px]">
                 app_metadata.role: admin
               </span>
             </div>
           </div>
         </section>
-
-        {/* Admin Section Navigation Tabs */}
-        <nav aria-label="Admin console sections" className="bg-white rounded-xl p-1.5 border border-gray-200 shadow-xs inline-flex flex-wrap gap-1 w-full sm:w-auto">
-          <div role="tablist" aria-label="Administrator dashboard views" className="flex flex-wrap gap-1 w-full sm:w-auto">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeSection === 'inquiries'}
-              onClick={() => setActiveSection('inquiries')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                activeSection === 'inquiries'
-                  ? 'bg-[#1F3A5F] text-white shadow-xs'
-                  : 'text-gray-600 hover:text-[#1F3A5F] hover:bg-gray-100'
-              }`}
-            >
-              <FileText aria-hidden="true" className="w-3.5 h-3.5 text-[#B08D57]" />
-              <span>Inquiries</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeSection === 'feedback'}
-              onClick={() => setActiveSection('feedback')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                activeSection === 'feedback'
-                  ? 'bg-[#1F3A5F] text-white shadow-xs'
-                  : 'text-gray-600 hover:text-[#1F3A5F] hover:bg-gray-100'
-              }`}
-            >
-              <MessageSquare aria-hidden="true" className="w-3.5 h-3.5 text-[#B08D57]" />
-              <span>AI Feedback</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeSection === 'analytics'}
-              onClick={() => setActiveSection('analytics')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                activeSection === 'analytics'
-                  ? 'bg-[#1F3A5F] text-white shadow-xs'
-                  : 'text-gray-600 hover:text-[#1F3A5F] hover:bg-gray-100'
-              }`}
-            >
-              <BarChart3 aria-hidden="true" className="w-3.5 h-3.5 text-[#B08D57]" />
-              <span>Analytics</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeSection === 'knowledge'}
-              onClick={() => setActiveSection('knowledge')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                activeSection === 'knowledge'
-                  ? 'bg-[#1F3A5F] text-white shadow-xs'
-                  : 'text-gray-600 hover:text-[#1F3A5F] hover:bg-gray-100'
-              }`}
-            >
-              <BookOpen aria-hidden="true" className="w-3.5 h-3.5 text-[#B08D57]" />
-              <span>Knowledge Base</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeSection === 'audit'}
-              onClick={() => setActiveSection('audit')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                activeSection === 'audit'
-                  ? 'bg-[#1F3A5F] text-white shadow-xs'
-                  : 'text-gray-600 hover:text-[#1F3A5F] hover:bg-gray-100'
-              }`}
-            >
-              <ClipboardList aria-hidden="true" className="w-3.5 h-3.5 text-[#B08D57]" />
-              <span>Audit Logs</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeSection === 'health'}
-              onClick={() => setActiveSection('health')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                activeSection === 'health'
-                  ? 'bg-[#1F3A5F] text-white shadow-xs'
-                  : 'text-gray-600 hover:text-[#1F3A5F] hover:bg-gray-100'
-              }`}
-            >
-              <Activity aria-hidden="true" className="w-3.5 h-3.5 text-[#B08D57]" />
-              <span>System Health</span>
-            </button>
-          </div>
-        </nav>
 
         {activeSection === 'feedback' && (
           <AdminFeedbackSection
@@ -998,8 +1146,8 @@ export function AdminDashboard() {
                 <button
                   key={`admin-recent-${rec.referenceId}`}
                   type="button"
-                  onClick={() => void handleOpenDetails(rec)}
-                  className="text-left p-3 rounded-lg border border-gray-200 hover:border-[#B08D57] bg-[#F8FAFC] hover:bg-white transition-colors cursor-pointer"
+                  onClick={(e) => void handleOpenDetails(rec, e.currentTarget)}
+                  className="text-left p-3 rounded-lg border border-gray-200 hover:border-[#8A6A35] bg-[#F8FAFC] hover:bg-white transition-colors cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-[#1F3A5F]">
@@ -1016,8 +1164,8 @@ export function AdminDashboard() {
                   <p className="mt-1.5 text-xs font-semibold text-gray-900 truncate">
                     {rec.fullName}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-gray-500 capitalize truncate">
-                    {rec.roomId?.replace(/-/g, ' ')} · {rec.inquiryType}
+                  <p className="mt-0.5 text-[11px] text-gray-500 truncate">
+                    {formatRoomDisplayName(rec.roomId)} · {rec.inquiryType}
                   </p>
                 </button>
               ))}
@@ -1214,20 +1362,20 @@ export function AdminDashboard() {
                     return (
                       <tr key={inquiry.referenceId} className="hover:bg-gray-50/70 transition-colors">
                         {/* Ref ID */}
-                        <td className="py-3.5 px-4 font-mono font-bold text-[#1F3A5F]">
+                        <td className="py-3.5 px-4 font-mono font-bold text-[#1F3A5F] whitespace-nowrap">
                           {inquiry.referenceId}
                         </td>
 
                         {/* Guest */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-4 min-w-[180px]">
                           <p className="font-semibold text-gray-900">{inquiry.fullName}</p>
-                          <p className="text-gray-500 flex items-center gap-1 mt-0.5">
-                            <Mail aria-hidden="true" className="w-3 h-3 text-gray-400" />
+                          <p className="text-gray-500 flex items-center gap-1 mt-0.5 break-all">
+                            <Mail aria-hidden="true" className="w-3 h-3 text-gray-400 shrink-0" />
                             <span>{inquiry.email}</span>
                           </p>
                           {inquiry.phone && (
                             <p className="text-gray-500 flex items-center gap-1 mt-0.5">
-                              <Phone aria-hidden="true" className="w-3 h-3 text-gray-400" />
+                              <Phone aria-hidden="true" className="w-3 h-3 text-gray-400 shrink-0" />
                               <span>{inquiry.phone}</span>
                             </p>
                           )}
@@ -1235,14 +1383,15 @@ export function AdminDashboard() {
 
                         {/* Room & Dates */}
                         <td className="py-3.5 px-4">
-                          <p className="font-medium text-[#1F3A5F] capitalize">
-                            {inquiry.roomId?.replace(/-/g, ' ')}
+                          <p className="font-medium text-[#1F3A5F]">
+                            {formatRoomDisplayName(inquiry.roomId)}
                           </p>
                           {inquiry.checkInDate && inquiry.checkOutDate ? (
                             <p className="text-gray-500 flex items-center gap-1 mt-0.5">
                               <Calendar aria-hidden="true" className="w-3 h-3 text-gray-400" />
                               <span>
-                                {inquiry.checkInDate} &rarr; {inquiry.checkOutDate}
+                                {formatHumanReadableDate(inquiry.checkInDate)} &rarr;{' '}
+                                {formatHumanReadableDate(inquiry.checkOutDate, 'TBD')}
                               </span>
                             </p>
                           ) : (
@@ -1254,9 +1403,9 @@ export function AdminDashboard() {
                         </td>
 
                         {/* Status */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <span
-                            className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold border ${getStatusBadgeClass(
+                            className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${getStatusBadgeClass(
                               inquiry.status
                             )}`}
                           >
@@ -1265,7 +1414,7 @@ export function AdminDashboard() {
                         </td>
 
                         {/* Received */}
-                        <td className="py-3.5 px-4 text-gray-500">
+                        <td className="py-3.5 px-4 text-gray-500 whitespace-nowrap tabular-nums">
                           {new Date(inquiry.receivedAt).toLocaleDateString([], {
                             month: 'short',
                             day: 'numeric',
@@ -1278,7 +1427,7 @@ export function AdminDashboard() {
                           <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => void handleOpenDetails(inquiry)}
+                              onClick={(e) => void handleOpenDetails(inquiry, e.currentTarget)}
                               className="px-2.5 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors font-medium cursor-pointer"
                             >
                               Details
@@ -1287,11 +1436,15 @@ export function AdminDashboard() {
                             {isArchived ? (
                               <button
                                 type="button"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  requestSensitiveStatusChange(inquiry, 'Pending Confirmation')
+                                disabled={isBusy || Boolean(confirmDialog)}
+                                onClick={(e) =>
+                                  requestSensitiveStatusChange(
+                                    inquiry,
+                                    'Pending Confirmation',
+                                    e.currentTarget
+                                  )
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#B08D57] bg-[#FFFBF0] text-[#744210] hover:bg-[#B08D57] hover:text-white transition-colors font-medium cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#B08D57] bg-[#FFFBF0] text-[#744210] hover:bg-[#8A6A35] hover:text-white transition-colors font-medium cursor-pointer disabled:opacity-50"
                               >
                                 <RotateCcw aria-hidden="true" className="w-3 h-3" />
                                 <span>Restore</span>
@@ -1301,9 +1454,13 @@ export function AdminDashboard() {
                                 {inquiry.status.toLowerCase() !== 'confirmed' && (
                                   <button
                                     type="button"
-                                    disabled={isBusy}
-                                    onClick={() =>
-                                      requestSensitiveStatusChange(inquiry, 'Confirmed')
+                                    disabled={isBusy || Boolean(confirmDialog)}
+                                    onClick={(e) =>
+                                      requestSensitiveStatusChange(
+                                        inquiry,
+                                        'Confirmed',
+                                        e.currentTarget
+                                      )
                                     }
                                     className="px-2.5 py-1.5 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 transition-colors font-medium cursor-pointer disabled:opacity-50"
                                   >
@@ -1314,9 +1471,13 @@ export function AdminDashboard() {
                                 {inquiry.status.toLowerCase() !== 'contacted' && (
                                   <button
                                     type="button"
-                                    disabled={isBusy}
-                                    onClick={() =>
-                                      void executeStatusUpdate(inquiry.referenceId, 'Contacted')
+                                    disabled={isBusy || Boolean(confirmDialog)}
+                                    onClick={(e) =>
+                                      requestSensitiveStatusChange(
+                                        inquiry,
+                                        'Contacted',
+                                        e.currentTarget
+                                      )
                                     }
                                     className="px-2.5 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 transition-colors font-medium cursor-pointer disabled:opacity-50"
                                   >
@@ -1326,10 +1487,14 @@ export function AdminDashboard() {
 
                                 <button
                                   type="button"
-                                  disabled={isBusy}
+                                  disabled={isBusy || Boolean(confirmDialog)}
                                   aria-label={`Archive inquiry ${inquiry.referenceId}`}
-                                  onClick={() =>
-                                    requestSensitiveStatusChange(inquiry, 'Archived')
+                                  onClick={(e) =>
+                                    requestSensitiveStatusChange(
+                                      inquiry,
+                                      'Archived',
+                                      e.currentTarget
+                                    )
                                   }
                                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors font-medium cursor-pointer disabled:opacity-50"
                                 >
@@ -1388,18 +1553,16 @@ export function AdminDashboard() {
           aria-modal="true"
           aria-labelledby="admin-inquiry-detail-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto"
-          onClick={() => {
-            detailAbortRef.current?.abort();
-            setSelectedInquiry(null);
-          }}
+          onClick={closeDetailModal}
         >
           <div
-            className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 my-auto"
+            ref={detailModalRef}
+            className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-gray-200 my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between pb-4 border-b border-gray-200">
               <div>
-                <span className="text-[11px] font-mono font-bold text-[#B08D57]">
+                <span className="text-[11px] font-mono font-bold text-[#8A6A35]">
                   {selectedInquiry.referenceId}
                 </span>
                 <h3
@@ -1412,11 +1575,8 @@ export function AdminDashboard() {
               <button
                 type="button"
                 aria-label="Close inquiry details"
-                onClick={() => {
-                  detailAbortRef.current?.abort();
-                  setSelectedInquiry(null);
-                }}
-                className="text-gray-400 hover:text-gray-700 p-1 rounded cursor-pointer"
+                onClick={closeDetailModal}
+                className="text-gray-500 hover:text-gray-800 p-1 rounded cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1441,8 +1601,8 @@ export function AdminDashboard() {
                   <span className="text-gray-500 uppercase text-[10px] font-semibold">
                     Room Requested
                   </span>
-                  <p className="font-medium text-gray-900 capitalize mt-0.5">
-                    {selectedInquiry.roomId?.replace(/-/g, ' ')}
+                  <p className="font-medium text-gray-900 mt-0.5">
+                    {formatRoomDisplayName(selectedInquiry.roomId)}
                   </p>
                 </div>
                 <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-200">
@@ -1462,7 +1622,8 @@ export function AdminDashboard() {
                     Dates of Stay
                   </span>
                   <p className="font-medium text-gray-900 mt-0.5">
-                    {selectedInquiry.checkInDate} to {selectedInquiry.checkOutDate || 'TBD'}
+                    {formatHumanReadableDate(selectedInquiry.checkInDate)} to{' '}
+                    {formatHumanReadableDate(selectedInquiry.checkOutDate, 'TBD')}
                   </p>
                 </div>
               )}
@@ -1550,11 +1711,17 @@ export function AdminDashboard() {
                 {selectedInquiry.status.toLowerCase() === 'archived' ? (
                   <button
                     type="button"
-                    disabled={actionInProgress === selectedInquiry.referenceId}
-                    onClick={() =>
-                      requestSensitiveStatusChange(selectedInquiry, 'Pending Confirmation')
+                    disabled={
+                      actionInProgress === selectedInquiry.referenceId || Boolean(confirmDialog)
                     }
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#B08D57] bg-[#FFFBF0] text-[#744210] hover:bg-[#B08D57] hover:text-white font-medium text-xs cursor-pointer disabled:opacity-50"
+                    onClick={(e) =>
+                      requestSensitiveStatusChange(
+                        selectedInquiry,
+                        'Pending Confirmation',
+                        e.currentTarget
+                      )
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#B08D57] bg-[#FFFBF0] text-[#744210] hover:bg-[#8A6A35] hover:text-white font-medium text-xs cursor-pointer disabled:opacity-50"
                   >
                     <RotateCcw aria-hidden="true" className="w-3.5 h-3.5" />
                     <span>Restore Inquiry</span>
@@ -1563,29 +1730,39 @@ export function AdminDashboard() {
                   <>
                     <button
                       type="button"
-                      disabled={actionInProgress === selectedInquiry.referenceId}
-                      onClick={() =>
-                        requestSensitiveStatusChange(selectedInquiry, 'Confirmed')
+                      disabled={
+                        actionInProgress === selectedInquiry.referenceId ||
+                        Boolean(confirmDialog) ||
+                        selectedInquiry.status.toLowerCase() === 'confirmed'
                       }
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs cursor-pointer disabled:opacity-50"
+                      onClick={(e) =>
+                        requestSensitiveStatusChange(selectedInquiry, 'Confirmed', e.currentTarget)
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Mark Confirmed
                     </button>
                     <button
                       type="button"
-                      disabled={actionInProgress === selectedInquiry.referenceId}
-                      onClick={() =>
-                        void executeStatusUpdate(selectedInquiry.referenceId, 'Contacted')
+                      disabled={
+                        actionInProgress === selectedInquiry.referenceId ||
+                        Boolean(confirmDialog) ||
+                        selectedInquiry.status.toLowerCase() === 'contacted'
                       }
-                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs cursor-pointer disabled:opacity-50"
+                      onClick={(e) =>
+                        requestSensitiveStatusChange(selectedInquiry, 'Contacted', e.currentTarget)
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Mark Contacted
                     </button>
                     <button
                       type="button"
-                      disabled={actionInProgress === selectedInquiry.referenceId}
-                      onClick={() =>
-                        requestSensitiveStatusChange(selectedInquiry, 'Archived')
+                      disabled={
+                        actionInProgress === selectedInquiry.referenceId || Boolean(confirmDialog)
+                      }
+                      onClick={(e) =>
+                        requestSensitiveStatusChange(selectedInquiry, 'Archived', e.currentTarget)
                       }
                       className="px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-100 text-gray-700 font-medium text-xs cursor-pointer disabled:opacity-50"
                     >
@@ -1597,10 +1774,7 @@ export function AdminDashboard() {
 
               <button
                 type="button"
-                onClick={() => {
-                  detailAbortRef.current?.abort();
-                  setSelectedInquiry(null);
-                }}
+                onClick={closeDetailModal}
                 className="px-3 py-1.5 rounded-lg text-gray-600 hover:bg-gray-100 text-xs font-semibold cursor-pointer"
               >
                 Close
@@ -1610,7 +1784,7 @@ export function AdminDashboard() {
         </div>
       )}
 
-      {/* Confirmation Dialog for Sensitive Status Changes (Confirm, Archive, Restore) */}
+      {/* Confirmation Dialog for Status Changes (Confirm, Contacted, Archive, Restore) */}
       {confirmDialog && (
         <div
           role="alertdialog"
@@ -1619,10 +1793,11 @@ export function AdminDashboard() {
           aria-describedby="admin-confirm-desc"
           className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs"
           onClick={() => {
-            if (!actionInProgress) setConfirmDialog(null);
+            if (!actionInProgress) closeConfirmDialog();
           }}
         >
           <div
+            ref={confirmDialogRef}
             className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#C9D1DC] space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1645,11 +1820,23 @@ export function AdminDashboard() {
               </p>
             </div>
 
+            <div
+              role="note"
+              className="p-3 rounded-lg bg-[#FFF7E6] border border-[#E3B35A] text-xs text-[#744210] flex items-start gap-2"
+            >
+              <AlertTriangle aria-hidden="true" className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
+              <span>
+                <strong>Email Notification Warning:</strong> Confirming this update will change the
+                inquiry status and trigger an automated guest status notification email if SMTP is configured.
+              </span>
+            </div>
+
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
+                autoFocus
                 disabled={Boolean(actionInProgress)}
-                onClick={() => setConfirmDialog(null)}
+                onClick={closeConfirmDialog}
                 className="px-3.5 py-2 rounded-lg border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer disabled:opacity-50"
               >
                 Cancel
@@ -1660,7 +1847,7 @@ export function AdminDashboard() {
                 onClick={() =>
                   void executeStatusUpdate(confirmDialog.referenceId, confirmDialog.nextStatus)
                 }
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#B08D57] hover:bg-[#9C7A47] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#8A6A35] hover:bg-[#735628] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {actionInProgress && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Confirm Update</span>
@@ -1669,6 +1856,7 @@ export function AdminDashboard() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

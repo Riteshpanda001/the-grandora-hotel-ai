@@ -22,6 +22,25 @@ class LLMStreamInterruptedError(RuntimeError):
     """Raised when an LLM stream fails or times out after partial tokens were already yielded."""
 
 
+_PERMANENT_AUTH_TOKENS = (
+    "401",
+    "403",
+    "unauthenticated",
+    "permission_denied",
+    "api_key_invalid",
+    "api key not valid",
+    "invalid api key",
+    "invalid_api_key",
+    "unauthorized",
+)
+
+
+def _is_permanent_auth_error(exc: Exception) -> bool:
+    """Identifies permanent credential/authorization errors that must not retry or fail over."""
+    msg = str(exc or "").lower()
+    return any(tok in msg for tok in _PERMANENT_AUTH_TOKENS)
+
+
 class LLMService:
     """Multi-provider LLM interface with resilience controls and safe fallback."""
 
@@ -29,6 +48,7 @@ class LLMService:
         self.settings = get_settings()
         self.provider = (provider or self.settings.LLM_PROVIDER).lower()
         self._active_model_name = "Fallback Assistant (LLM API Key Required)"
+        self._last_used_model_name: Optional[str] = None
         self._semaphore_lock = threading.Lock()
         self._semaphores: Dict[int, Tuple[asyncio.AbstractEventLoop, asyncio.Semaphore]] = {}
         self._init_client()
@@ -146,21 +166,48 @@ class LLMService:
     def provider_name(self) -> str:
         return self._active_model_name
 
-    def _call_gemini_sync(self, prompt: str, system_instruction: str) -> str:
+    @property
+    def last_used_model_name(self) -> str:
+        return getattr(self, "_last_used_model_name", None) or self._active_model_name
+
+    def _gemini_model_candidates(self) -> list[str]:
+        """Returns ordered, deduplicated Gemini models starting with GEMINI_MODEL then fallbacks."""
+        candidates = [self.settings.GEMINI_MODEL]
+        for fb in getattr(self.settings, "GEMINI_FALLBACK_MODELS", []) or []:
+            if fb and fb not in candidates:
+                candidates.append(fb)
+        return [m.strip() for m in candidates if m and m.strip()]
+
+    @staticmethod
+    def _build_gemini_config(system_instruction: str):
         from google.genai import types
-        config = types.GenerateContentConfig(
-            system_instruction=system_instruction or None,
-            temperature=0.2,
-        )
+        kwargs: Dict[str, Any] = {
+            "system_instruction": system_instruction or None,
+            "temperature": 0.2,
+            "max_output_tokens": 768,
+        }
+        if hasattr(types, "AutomaticFunctionCallingConfig"):
+            kwargs["automatic_function_calling"] = types.AutomaticFunctionCallingConfig(disable=True)
+        return types.GenerateContentConfig(**kwargs)
+
+    def _call_gemini_sync(
+        self,
+        prompt: str,
+        system_instruction: str,
+        model_name: Optional[str] = None,
+    ) -> str:
+        target_model = model_name or self.settings.GEMINI_MODEL
+        config = self._build_gemini_config(system_instruction)
         response = self.client.models.generate_content(
-            model=self.settings.GEMINI_MODEL,
+            model=target_model,
             contents=prompt,
             config=config,
         )
         return response.text or ""
 
     async def generate(self, prompt: str, system_instruction: str = "") -> str:
-        """Generates completion with concurrency bounds, timeout, and bounded retries."""
+        """Generates completion with concurrency bounds, timeout, bounded retries, and Gemini model failover."""
+        self._last_used_model_name = None
         if self.provider == "fallback" or not self.client:
             return self._generate_safe_fallback(prompt)
 
@@ -170,16 +217,52 @@ class LLMService:
         semaphore = self._get_semaphore()
 
         async with semaphore:
+            if self.provider == "gemini":
+                candidates = self._gemini_model_candidates()
+                abort_auth = False
+                for idx, candidate_model in enumerate(candidates):
+                    if abort_auth:
+                        break
+                    attempts_for_model = 2 if (idx == 0 and max_retries > 0) else 1
+                    for attempt in range(attempts_for_model):
+                        try:
+                            result = await asyncio.wait_for(
+                                asyncio.to_thread(
+                                    self._call_gemini_sync,
+                                    prompt,
+                                    system_instruction,
+                                    candidate_model,
+                                ),
+                                timeout=per_attempt_timeout,
+                            )
+                            if result and result.strip():
+                                self._last_used_model_name = f"Google Gemini ({candidate_model})"
+                                return result
+                            raise ValueError("Gemini returned empty response text.")
+                        except asyncio.CancelledError:
+                            raise
+                        except Exception as e:
+                            logger.warning(
+                                f"Gemini model '{candidate_model}' attempt {attempt + 1}/{attempts_for_model} failed ({type(e).__name__})"
+                            )
+                            if _is_permanent_auth_error(e):
+                                logger.error(
+                                    "Permanent Gemini authentication error detected; aborting retries immediately."
+                                )
+                                abort_auth = True
+                                break
+                            # Fast failover to backup Gemini model immediately on 404/504 without burning retry sleep
+                            msg_lower = str(e).lower()
+                            if "404" in msg_lower or "not_found" in msg_lower or "deadline_exceeded" in msg_lower:
+                                break
+                            if attempt + 1 < attempts_for_model:
+                                await asyncio.sleep(0.35)
+                logger.error("All Gemini candidate models exhausted. Emitting safe fallback.")
+                return self._generate_safe_fallback(prompt)
+
             for attempt in range(max_retries + 1):
                 try:
-                    if self.provider == "gemini":
-                        result = await asyncio.wait_for(
-                            asyncio.to_thread(self._call_gemini_sync, prompt, system_instruction),
-                            timeout=per_attempt_timeout,
-                        )
-                        return result
-
-                    elif self.provider in ["grok", "xai", "openai"]:
+                    if self.provider in ["grok", "xai", "openai"]:
                         messages = []
                         if system_instruction:
                             messages.append({"role": "system", "content": system_instruction})
@@ -206,6 +289,9 @@ class LLMService:
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:
+                    if _is_permanent_auth_error(e):
+                        logger.error(f"Permanent {self.provider.upper()} authentication error; aborting retries.")
+                        return self._generate_safe_fallback(prompt)
                     is_last = attempt >= max_retries
                     logger.warning(
                         f"LLM call attempt {attempt + 1}/{max_retries + 1} failed ({type(e).__name__})"
@@ -228,80 +314,91 @@ class LLMService:
     async def generate_stream(self, prompt: str, system_instruction: str = "") -> AsyncGenerator[str, None]:
         """
         Streams tokens from Gemini, Grok, OpenAI, or safe fallback.
-        - Failures *before* yielding any tokens safely fall back to the verified fallback stream.
+        - Failures *before* yielding any tokens safely fail over across Gemini candidate models, then fallback stream.
         - Failures or timeouts *after* partial tokens have already been yielded NEVER append fallback text;
           instead they raise LLMStreamInterruptedError so callers can handle partial responses cleanly.
         """
+        self._last_used_model_name = None
         timeout_sec = max(5.0, float(self.settings.LLM_TIMEOUT_SECONDS))
         semaphore = self._get_semaphore()
 
         if self.provider == "gemini" and self.client:
             async with semaphore:
-                q: queue.Queue = queue.Queue()
-                sentinel = object()
-                stop_event = threading.Event()
+                abort_stream_auth = False
+                for candidate_model in self._gemini_model_candidates():
+                    if abort_stream_auth:
+                        break
+                    q: queue.Queue = queue.Queue()
+                    sentinel = object()
+                    stop_event = threading.Event()
 
-                def _stream_worker() -> None:
-                    try:
-                        from google.genai import types
-                        config = types.GenerateContentConfig(
-                            system_instruction=system_instruction or None,
-                            temperature=0.2,
-                        )
-                        for chunk in self.client.models.generate_content_stream(
-                            model=self.settings.GEMINI_MODEL,
-                            contents=prompt,
-                            config=config,
-                        ):
-                            if stop_event.is_set():
-                                break
-                            text = getattr(chunk, "text", None)
-                            if text:
-                                q.put(text)
-                    except Exception as exc:
-                        if not stop_event.is_set():
-                            q.put(exc)
-                    finally:
-                        q.put(sentinel)
-
-                worker = threading.Thread(target=_stream_worker, daemon=True)
-                worker.start()
-
-                yielded_any = False
-                deadline = asyncio.get_running_loop().time() + timeout_sec
-                try:
-                    while True:
-                        remaining = deadline - asyncio.get_running_loop().time()
-                        if remaining <= 0:
-                            logger.warning("Gemini streaming timed out.")
-                            if yielded_any:
-                                raise LLMStreamInterruptedError(
-                                    "The AI concierge response was interrupted due to a provider timeout."
-                                )
-                            break
+                    def _stream_worker(target_model: str = candidate_model, q_ref: queue.Queue = q, sent_obj: object = sentinel, ev: threading.Event = stop_event) -> None:
                         try:
-                            item = await asyncio.to_thread(q.get, True, min(0.5, remaining))
-                        except queue.Empty:
-                            continue
+                            config = self._build_gemini_config(system_instruction)
+                            for chunk in self.client.models.generate_content_stream(
+                                model=target_model,
+                                contents=prompt,
+                                config=config,
+                            ):
+                                if ev.is_set():
+                                    break
+                                text = getattr(chunk, "text", None)
+                                if text:
+                                    q_ref.put(text)
+                        except Exception as exc:
+                            if not ev.is_set():
+                                q_ref.put(exc)
+                        finally:
+                            q_ref.put(sent_obj)
 
-                        if item is sentinel:
-                            if yielded_any:
-                                return
-                            break
-                        if isinstance(item, Exception):
-                            logger.warning(f"Gemini streaming error ({type(item).__name__}).")
-                            if yielded_any:
-                                raise LLMStreamInterruptedError(
-                                    "The AI concierge response was interrupted by a provider error."
+                    worker = threading.Thread(target=_stream_worker, daemon=True)
+                    worker.start()
+
+                    yielded_any = False
+                    per_model_timeout = min(timeout_sec, 12.0)
+                    deadline = asyncio.get_running_loop().time() + per_model_timeout
+                    try:
+                        while True:
+                            remaining = deadline - asyncio.get_running_loop().time()
+                            if remaining <= 0:
+                                logger.warning(f"Gemini streaming timed out on '{candidate_model}'.")
+                                if yielded_any:
+                                    raise LLMStreamInterruptedError(
+                                        "The AI concierge response was interrupted due to a provider timeout."
+                                    )
+                                break
+                            try:
+                                item = await asyncio.to_thread(q.get, True, min(0.5, remaining))
+                            except queue.Empty:
+                                continue
+
+                            if item is sentinel:
+                                if yielded_any:
+                                    self._last_used_model_name = f"Google Gemini ({candidate_model})"
+                                    return
+                                break
+                            if isinstance(item, Exception):
+                                logger.warning(
+                                    f"Gemini streaming error on '{candidate_model}' ({type(item).__name__})."
                                 )
-                            break
-                        yielded_any = True
-                        yield str(item)
-                except asyncio.CancelledError:
-                    stop_event.set()
-                    raise
-                finally:
-                    stop_event.set()
+                                if yielded_any:
+                                    raise LLMStreamInterruptedError(
+                                        "The AI concierge response was interrupted by a provider error."
+                                    )
+                                if _is_permanent_auth_error(item):
+                                    logger.error(
+                                        "Permanent Gemini authentication error during stream setup; skipping remaining candidates."
+                                    )
+                                    abort_stream_auth = True
+                                break
+                            yielded_any = True
+                            self._last_used_model_name = f"Google Gemini ({candidate_model})"
+                            yield str(item)
+                    except asyncio.CancelledError:
+                        stop_event.set()
+                        raise
+                    finally:
+                        stop_event.set()
 
         elif self.provider in ["grok", "xai", "openai"] and self.client:
             async with semaphore:

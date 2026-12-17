@@ -34,11 +34,11 @@ All codebase and controllable configuration fixes were applied and verified: int
 1. **Internal API Key Generation, Sync & Template Cleanup**
    - Generated a fresh 256-bit internal key via `secrets.token_hex(32)` (never printed to terminal, logs, or reports).
    - Configured matching values in `backend/.env` (`API_KEY=<redacted>`, `REQUIRE_API_KEY=true`) and `frontend/.env` (`INTERNAL_API_KEY=<redacted>`).
-   - Replaced the literal 64-hex string in [frontend/.env.example](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/.env.example) with `INTERNAL_API_KEY=replace-with-matching-backend-api-key`.
+   - Replaced the literal 64-hex string in [frontend/.env.example](../../../frontend/.env.example) with `INTERNAL_API_KEY=replace-with-matching-backend-api-key`.
 2. **Active LLM Provider & Model Alignment**
-   - Updated `backend/.env` from `LLM_PROVIDER=grok` / `GEMINI_MODEL=gemini-1.5-flash` to `LLM_PROVIDER=gemini` and `GEMINI_MODEL=gemini-flash-latest` (matching [config.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/app/core/config.py) and [backend/.env.example](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/.env.example)).
+   - Updated `backend/.env` from `LLM_PROVIDER=grok` / `GEMINI_MODEL=gemini-1.5-flash` to `LLM_PROVIDER=gemini` and `GEMINI_MODEL=gemini-flash-latest` (matching [config.py](../../../backend/app/core/config.py) and [backend/.env.example](../../../backend/.env.example)).
 3. **Pytest Environment Isolation**
-   - Updated [backend/tests/conftest.py](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/tests/conftest.py) to pin `os.environ["REQUIRE_API_KEY"] = "false"` and `os.environ["LLM_PROVIDER"] = "fallback"` by default so unit tests never depend on runtime `.env` flags or call live paid LLM APIs (security tests explicitly enable `REQUIRE_API_KEY=true` via monkeypatch).
+   - Updated [backend/tests/conftest.py](../../../backend/tests/conftest.py) to pin `os.environ["REQUIRE_API_KEY"] = "false"` and `os.environ["LLM_PROVIDER"] = "fallback"` by default so unit tests never depend on runtime `.env` flags or call live paid LLM APIs (security tests explicitly enable `REQUIRE_API_KEY=true` via monkeypatch).
 
 ### Files Modified in This Analysis Pass
 - `frontend/.env.example` (placeholder cleanup — Git-tracked)
@@ -53,7 +53,7 @@ All codebase and controllable configuration fixes were applied and verified: int
 
 | Check | Status | Details |
 | --- | --- | --- |
-| `VITE_SUPABASE_URL` & `VITE_SUPABASE_PUBLISHABLE_KEY` | **PASS** | Configured cleanly in `frontend/.env`; single centralized client in [supabase.ts](file:///d:/PROJECTS/The%20Grandora%20Hotel/frontend/src/lib/supabase.ts). |
+| `VITE_SUPABASE_URL` & `VITE_SUPABASE_PUBLISHABLE_KEY` | **PASS** | Configured cleanly in `frontend/.env`; single centralized client in [supabase.ts](../../../frontend/src/lib/supabase.ts). |
 | `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_AUDIENCE`, `SUPABASE_JWT_ALGORITHM=ES256` | **PASS** | All present and verified in `backend/.env` & `Settings`. |
 | Live Supabase JWKS Connectivity | **PASS** | Live `GET https://jdhgylaxvtgycftitoxn.supabase.co/auth/v1/.well-known/jwks.json` returned **HTTP 200** (`1` active key: `EC` `P-256` `ES256`). |
 | `SUPABASE_SECRET_KEY` & Live Read-Only Admin API Probe | **MANUAL ACTION REQUIRED** | Key missing in `backend/.env`; live `/auth/v1/admin/users?per_page=1` skipped and `manage_admin.py` `resolve_admin_credentials()` returns `secret_configured=False`. |

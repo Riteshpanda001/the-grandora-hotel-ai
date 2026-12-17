@@ -1,7 +1,7 @@
 # Final Security & Git Repository Cleanup Report — The Grandora Hotel
 
 **Assessment Date:** 2026-12-17  
-**Repository:** `d:/PROJECTS/The Grandora Hotel` (`origin`: `https://github.com/Riteshpanda001/the-grandora-hotel-ai.git`, branch `main` at `05f74ff`)  
+**Repository:** `<WORKSPACE_ROOT>` (`origin`: `https://github.com/Riteshpanda001/the-grandora-hotel-ai.git`, branch `main` at `05f74ff`)  
 **Policy Compliance:** Strict read-only security assessment. Zero application source files, UI components, `.env` files, active SQLite database (`grandora.db`), backups, Supabase settings, or Git commits/history were modified or rewritten.
 
 ---
@@ -10,7 +10,7 @@
 
 - **Updated Security Readiness Percentage:** **`78.57%`** (`11.0 / 14` checklist points; down from `85.71%` in the prior audit after discovering an accidentally exposed live Gmail App Password inside `backend/.env.example` pushed in `05f74ff`).
 - **Repository Publication Safety:** **NOT SAFE TO PUBLISH PUBLICLY IN CURRENT STATE.**
-  1. **Critical Blocker (`P0`):** Commit **`05f74ff`** (currently `HEAD` and already pushed to `origin/main`) contains a **literal 16-character Google App Password** (`SMTP_PASSWORD`, length `19` with spaces) in tracked [backend/.env.example](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/.env.example) (lines `84–87`) alongside the hotel Gmail address.
+  1. **Critical Blocker (`P0`):** Commit **`05f74ff`** (currently `HEAD` and already pushed to `origin/main`) contains a **literal 16-character Google App Password** (`SMTP_PASSWORD`, length `19` with spaces) in tracked [backend/.env.example](../../../backend/.env.example) (lines `84–87`) alongside the hotel Gmail address.
   2. **History Cleanup Required (`P1`):** Commit **`e4c066c`** (`"Update Something"`, `2026-11-29`) still retains deleted legacy JSON/SQLite data files in Git history (`backend/data/guest_feedback.json`, `backend/data/inquiries.json`, `backend/vector_store/inquiries.db`, and `5` `.bak` snapshots).
   3. **Tooling Gaps:** `git-filter-repo` and `pip-audit` are **not installed** in the current environment (Python CVE vulnerability scanning remains unverified; frontend `npm audit` passed with `0` vulnerabilities).
 
@@ -57,7 +57,7 @@ All `8` deleted historical files preserved inside commit `e4c066c` were inspecte
   - `xai-...`: `2` lines inside `llm_service.py` regex redaction code (`05f74ff`) + `1` placeholder line in `backend/.env.example` (`81bfeac`) — **`0` real xAI keys**.
   - `sb_secret_...` / `eyJ...`: solely synthetic unit-test fixtures inside `backend/tests/test_admin_provisioning.py` (`05f74ff`).
 - **CRITICAL FINDING — Exposed Credential in `backend/.env.example` (`05f74ff` & `HEAD`):**
-  - Lines `84–87` of [backend/.env.example](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/.env.example) contain `SMTP_USER`, `SMTP_FROM_EMAIL`, `SMTP_ADMIN_EMAIL` set to the hotel's mailbox and **`SMTP_PASSWORD` set to an actual 16-character Google App Password** (`len=19` with spaces), pushed to `origin/main` in commit `05f74ff`.
+  - Lines `84–87` of [backend/.env.example](../../../backend/.env.example) contain `SMTP_USER`, `SMTP_FROM_EMAIL`, `SMTP_ADMIN_EMAIL` set to the hotel's mailbox and **`SMTP_PASSWORD` set to an actual 16-character Google App Password** (`len=19` with spaces), pushed to `origin/main` in commit `05f74ff`.
   - Meanwhile, `backend/.env` itself currently omits `SMTP_*` keys.
 - **Documentation Scan (`docs/` + `README.md` + `backend/README.md`):** **`0` password or key leaks** detected.
 
@@ -100,7 +100,7 @@ All `8` deleted historical files preserved inside commit `e4c066c` were inspecte
 
 ## 8. Updated Security Readiness Percentage Calculation (`78.57%`)
 
-Re-evaluated strictly under the 14-requirement Security rubric from [PROJECT_COMPLETION_PERCENTAGE_REPORT.md](file:///d:/PROJECTS/The%20Grandora%20Hotel/docs/reports/audit/PROJECT_COMPLETION_PERCENTAGE_REPORT.md):
+Re-evaluated strictly under the 14-requirement Security rubric from [PROJECT_COMPLETION_PERCENTAGE_REPORT.md](../audit/PROJECT_COMPLETION_PERCENTAGE_REPORT.md):
 
 | # | Security Control | Points | Verified | Status / Evidence |
 |---:|---|---:|---:|---|
@@ -127,7 +127,7 @@ Re-evaluated strictly under the 14-requirement Security rubric from [PROJECT_COM
 1. **Preserve Active Runtime Files Outside Git:** Confirm `.env`, SQLite DB, backups, and vector store are intact (verified today: `grandora.db` `integrity_check = ok`, `0` FK violations, `1` inquiry preserved; `backend/data/backups/` contains `5` `.bak`, `1` `.pre_restore`, and `pre_phase3/`; `backend/vector_store/` has `45` chunks).
 2. **Preserve Untracked / Uncommitted Workspace Work (`git stash` if needed later):**
    - Currently `0` staged / `0` modified tracked files exist, and `2` untracked reports sit in `docs/reports/` (note: commit any approved local report/template fixes or stash them cleanly into a temporary patch before rewriting history).
-   - Take a full mirror zip/copy of `D:\PROJECTS\The Grandora Hotel` (including `.git/`, `.env`, `backend/data/`, `backend/vector_store/`) AND run `git bundle create ../grandora-pre-filter-backup.bundle --all` as a reversible offline recovery backup before running `git-filter-repo`.
+   - Take a full mirror zip/copy of `<WORKSPACE_ROOT>` (including `.git/`, `.env`, `backend/data/`, `backend/vector_store/`) AND run `git bundle create ../grandora-pre-filter-backup.bundle --all` as a reversible offline recovery backup before running `git-filter-repo`.
 
 ---
 
@@ -138,7 +138,7 @@ Re-evaluated strictly under the 14-requirement Security rubric from [PROJECT_COM
 ### Step A — Revoke Credential & Fix `backend/.env.example` (Do First)
 1. **Revoke the exposed Google App Password** in Google Account → Security → **App passwords**.
 2. Create a **new** App Password and place it **only inside `backend/.env`** (if enabling live SMTP notifications).
-3. Replace lines `84–87` in [backend/.env.example](file:///d:/PROJECTS/The%20Grandora%20Hotel/backend/.env.example) with neutral placeholders (`your-hotel-email@gmail.com`, `your-16-char-google-app-password`, `your-admin-email@gmail.com`).
+3. Replace lines `84–87` in [backend/.env.example](../../../backend/.env.example) with neutral placeholders (`your-hotel-email@gmail.com`, `your-16-char-google-app-password`, `your-admin-email@gmail.com`).
 
 ### Step B — Create Local Backups & Install Tooling
 ```powershell

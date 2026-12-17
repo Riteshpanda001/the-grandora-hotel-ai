@@ -281,12 +281,12 @@ def test_durable_dedup_survives_restart_and_concurrent_updates_send_once(isolate
     assert sent[0]["to"] == "asha.iyer@example.org"
     assert "Confirmed" in sent[0]["subject"]
 
-    # Port 465 uses SMTP_SSL
+    # Port 465 uses SMTP_SSL with strict TLS context
     ssl_calls = []
 
     class DummySSL:
-        def __init__(self, host, port, timeout=10):
-            ssl_calls.append((host, port, timeout))
+        def __init__(self, host, port, timeout=10, context=None):
+            ssl_calls.append((host, port, timeout, context is not None))
 
         def __enter__(self):
             return self
@@ -300,4 +300,173 @@ def test_durable_dedup_survives_restart_and_concurrent_updates_send_once(isolate
     svc.settings.SMTP_PORT = 465
     with patch("app.services.email_service.smtplib.SMTP_SSL", DummySSL):
         EmailService._send_sync(svc, "guest@example.org", "SSL Subject", "SSL Body")
-    assert ssl_calls == [("smtp.grandora.test", 465, 10)]
+    assert ssl_calls == [("smtp.grandora.test", 465, 10, True)]
+
+
+def test_email_tls_context_plaintext_auth_rejection_html_escaping_and_privacy(isolated_email_env):
+    client, repo, svc, sent = isolated_email_env
+
+    # 1. Verify HTML multipart alternative escapes XSS payloads and STARTTLS receives verified SSLContext
+    captured_msgs = []
+    starttls_contexts = []
+
+    class CapturingSMTP:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def starttls(self, *, context=None):
+            starttls_contexts.append(context)
+
+        def send_message(self, msg):
+            captured_msgs.append(msg)
+
+    svc.settings.SMTP_PORT = 587
+    svc.settings.SMTP_USE_TLS = True
+    with patch("app.services.email_service.smtplib.SMTP", CapturingSMTP):
+        EmailService._send_sync(
+            svc,
+            "guest@example.org",
+            "Inquiry <script>alert(1)</script>",
+            "Dear <img src=x onerror=alert(1)> Guest,\nRef: GRD-999999",
+        )
+
+    assert len(starttls_contexts) == 1 and starttls_contexts[0] is not None
+    assert len(captured_msgs) == 1
+    html_part = captured_msgs[0].get_body(preferencelist=("html",))
+    assert html_part is not None
+    rendered_html = html_part.get_content()
+    assert "<script>" not in rendered_html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered_html
+    assert "&lt;img src=x onerror=alert(1)&gt;" in rendered_html
+
+    # 2. Reject invalid / smuggled recipient addresses
+    with pytest.raises(ValueError, match="Invalid recipient or sender"):
+        EmailService._send_sync(svc, "guest@example.org, bcc@evil.test", "Hi", "Body")
+    with pytest.raises(ValueError, match="Invalid recipient or sender"):
+        EmailService._send_sync(svc, "Attacker <guest@example.org>", "Hi", "Body")
+
+    # 3. Refuse plaintext SMTP AUTH when TLS is disabled on port 587
+    svc.settings.SMTP_USE_TLS = False
+    svc.settings.SMTP_USER = "hotel@example.org"
+    svc.settings.SMTP_PASSWORD = "example-test-password"
+    with pytest.raises(ValueError, match="Refusing plaintext SMTP authentication"):
+        EmailService._send_sync(svc, "guest@example.org", "Hi", "Body")
+
+    # 4. Ensure internal tokens/userId/adminNotes never appear in generated emails
+    svc.settings.SMTP_USER = ""
+    svc.settings.SMTP_PASSWORD = ""
+    sent.clear()
+    check_in = (datetime.now(timezone.utc) + timedelta(days=35)).strftime("%Y-%m-%d")
+    check_out = (datetime.now(timezone.utc) + timedelta(days=37)).strftime("%Y-%m-%d")
+    create_res = client.post(
+        "/api/inquiries",
+        json={
+            "fullName": "Kavita Rao",
+            "email": "kavita.rao@example.org",
+            "phone": "+91 98765 55555",
+            "checkInDate": check_in,
+            "checkOutDate": check_out,
+            "guests": 2,
+            "roomId": "deluxe-room",
+            "inquiryType": "Reservation Inquiry",
+            "message": "Early check-in request",
+        },
+    )
+    assert create_res.status_code == 201
+    claim_tok = create_res.json().get("claimToken")
+    assert claim_tok
+    assert len(sent) == 2
+    for msg in sent:
+        assert claim_tok not in msg["body"]
+        assert "claimTokenHash" not in msg["body"]
+        assert "adminNotes" not in msg["body"]
+
+
+def test_step4b_professional_email_templates_human_formatting_and_empty_notes_fallback(tmp_path):
+    """
+    Verifies Step 4B email upgrades across all 3 templates using mocked SMTP:
+    - Human-readable room category ('Deluxe Room') and date ('21 December 2026')
+    - Empty/null notes render cleanly ('No special notes provided') instead of 'Notes: None'
+    - Responsive HTML navy/gold layout and strict XSS HTML escaping
+    """
+    import asyncio
+    from app.db.database import DatabaseManager
+
+    db_mgr = DatabaseManager(db_path=tmp_path / "preview_emails.db")
+    svc = EmailService(db_manager=db_mgr)
+    svc.settings.SMTP_HOST = "smtp.grandora.test"
+    svc.settings.SMTP_PORT = 587
+    svc.settings.SMTP_USE_TLS = True
+    svc.settings.SMTP_FROM_EMAIL = "concierge@grandora.test"
+    svc.settings.SMTP_ADMIN_EMAIL = "frontdesk@grandora.test"
+    svc.settings.SMTP_USER = ""
+    svc.settings.SMTP_PASSWORD = ""
+
+    captured_mime = []
+
+    class PreviewCapturingSMTP:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def starttls(self, *, context=None):
+            pass
+
+        def send_message(self, msg):
+            captured_mime.append(msg)
+
+    record = {
+        "referenceId": "GRD-990001",
+        "fullName": "Ananya <script>alert(1)</script> Sen",
+        "email": "ananya@example.org",
+        "phone": "+91 98765 00001",
+        "inquiryType": "Reservation Inquiry",
+        "roomId": "deluxe-room",
+        "checkInDate": "2026-12-21",
+        "checkOutDate": "2026-12-23",
+        "guests": 2,
+        "status": "Pending Confirmation",
+        "message": None,
+    }
+
+    with patch("app.services.email_service.smtplib.SMTP", PreviewCapturingSMTP):
+        asyncio.run(svc.notify_inquiry_logged(record, db_manager=db_mgr))
+        updated_record = {**record, "status": "Contacted", "updatedAt": "2026-12-17T16:00:00Z"}
+        asyncio.run(svc.notify_inquiry_status_updated("Pending Confirmation", updated_record, db_manager=db_mgr))
+
+    assert len(captured_mime) == 3
+
+    for mime_msg in captured_mime:
+        text_part = mime_msg.get_body(preferencelist=("plain",))
+        html_part = mime_msg.get_body(preferencelist=("html",))
+        assert text_part is not None and html_part is not None
+
+        text_body = text_part.get_content()
+        html_body = html_part.get_content()
+
+        assert "Deluxe Room" in text_body and "deluxe-room" not in text_body
+        assert "21 December 2026" in text_body
+        assert "23 December 2026" in text_body
+        assert "Notes: None" not in text_body
+        assert "<script>" not in html_body
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_body
+        assert "#1F3A5F" in html_body
+        assert "#B08D57" in html_body
+        assert "GRD-990001" in html_body
+        assert "Deluxe Room" in html_body
+        assert "21 December 2026" in html_body
+
+    admin_text = captured_mime[0].get_body(preferencelist=("plain",)).get_content()
+    assert "No special notes provided" in admin_text
+

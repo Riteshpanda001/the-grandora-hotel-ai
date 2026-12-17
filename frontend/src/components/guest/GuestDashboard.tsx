@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.tsx';
+import { useFocusTrap } from '../../hooks/useFocusTrap.ts';
 import {
   validatePasswordChangeInputs,
   formatPasswordUpdateError,
@@ -8,7 +9,13 @@ import {
   SUPABASE_MAX_PASSWORD_LENGTH,
   SUPABASE_MIN_PASSWORD_LENGTH,
 } from '../../lib/redirect.ts';
-import { validateEmail, validateFullName, validatePhone } from '../../lib/inquiryValidation.ts';
+import {
+  formatHumanReadableDate,
+  formatRoomDisplayName,
+  validateEmail,
+  validateFullName,
+  validatePhone,
+} from '../../lib/inquiryValidation.ts';
 import { useDocumentMeta } from '../../hooks/useDocumentMeta.ts';
 import {
   clearPendingInquiryClaims,
@@ -169,6 +176,17 @@ export function GuestDashboard() {
   const detailAbortRef = useRef<AbortController | null>(null);
   const claimAbortRef = useRef<AbortController | null>(null);
   const claimInFlightRef = useRef<string | null>(null);
+  const detailModalRef = useRef<HTMLDivElement | null>(null);
+  const detailTriggerRef = useRef<HTMLElement | null>(null);
+
+  useFocusTrap(Boolean(selectedInquiry), detailModalRef);
+
+  const closeDetailModal = useCallback(() => {
+    detailAbortRef.current?.abort();
+    setSelectedInquiry(null);
+    setDetailError(null);
+    requestAnimationFrame(() => detailTriggerRef.current?.focus());
+  }, []);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -467,14 +485,12 @@ export function GuestDashboard() {
     if (!selectedInquiry) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        detailAbortRef.current?.abort();
-        setSelectedInquiry(null);
-        setDetailError(null);
+        closeDetailModal();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedInquiry]);
+  }, [selectedInquiry, closeDetailModal]);
 
   // Real inquiry statistics computed solely from authenticated database records
   const stats = useMemo(() => {
@@ -688,6 +704,12 @@ export function GuestDashboard() {
 
   return (
     <div className="min-h-screen bg-[#F4F5F0] text-[#1B1F27]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2 focus:rounded-md focus:bg-[#1F3A5F] focus:text-white focus:border focus:border-[#B08D57] focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Navbar */}
       <header className="bg-[#1F3A5F] border-b border-[#B08D57]/40 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
@@ -735,7 +757,7 @@ export function GuestDashboard() {
       </header>
 
       {/* Main Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {adminDenied && (
           <div
             role="alert"
@@ -804,7 +826,7 @@ export function GuestDashboard() {
             </Link>
             <Link
               to="/#contact"
-              className="px-4 py-2 rounded-lg bg-[#B08D57] hover:bg-[#9C7A47] text-white text-xs font-semibold transition-colors shadow-xs"
+              className="px-4 py-2 rounded-lg bg-[#8A6A35] hover:bg-[#735628] text-white text-xs font-semibold transition-colors shadow-xs"
             >
               New Room Inquiry
             </Link>
@@ -1080,7 +1102,7 @@ export function GuestDashboard() {
                         onClick={() => setShowCurrentPassword((prev) => !prev)}
                         aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
                         aria-pressed={showCurrentPassword}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                        className="p-1.5 rounded-md absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 cursor-pointer"
                       >
                         {showCurrentPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
@@ -1109,7 +1131,7 @@ export function GuestDashboard() {
                         onClick={() => setShowNewPassword((prev) => !prev)}
                         aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
                         aria-pressed={showNewPassword}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                        className="p-1.5 rounded-md absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 cursor-pointer"
                       >
                         {showNewPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
@@ -1141,7 +1163,7 @@ export function GuestDashboard() {
                         onClick={() => setShowConfirmPassword((prev) => !prev)}
                         aria-label={showConfirmPassword ? 'Hide password confirmation' : 'Show password confirmation'}
                         aria-pressed={showConfirmPassword}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                        className="p-1.5 rounded-md absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 cursor-pointer"
                       >
                         {showConfirmPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
@@ -1336,7 +1358,7 @@ export function GuestDashboard() {
                                   type="button"
                                   disabled={isClaiming}
                                   onClick={() => void handleConfirmClaim(pending.referenceId)}
-                                  className="px-3.5 py-1.5 rounded-md bg-[#B08D57] hover:bg-[#9C7A47] text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
+                                  className="px-3.5 py-1.5 rounded-md bg-[#8A6A35] hover:bg-[#735628] text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
                                 >
                                   {isClaiming && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                                   <span>{isClaiming ? 'Linking Inquiry...' : 'Confirm Claim'}</span>
@@ -1397,11 +1419,13 @@ export function GuestDashboard() {
                           <span>{rec.status}</span>
                         </span>
                       </div>
-                      <p className="mt-2 text-xs font-semibold text-[#1B1F27] capitalize truncate">
-                        {rec.roomId?.replace(/-/g, ' ')}
+                      <p className="mt-2 text-xs font-semibold text-[#1B1F27] truncate">
+                        {formatRoomDisplayName(rec.roomId)}
                       </p>
                       <p className="mt-0.5 text-[11px] text-[#64748B] truncate">
-                        {rec.checkInDate ? `${rec.checkInDate} → ${rec.checkOutDate || 'TBD'}` : rec.inquiryType}
+                        {rec.checkInDate
+                          ? `${formatHumanReadableDate(rec.checkInDate)} → ${formatHumanReadableDate(rec.checkOutDate, 'TBD')}`
+                          : rec.inquiryType}
                       </p>
                     </button>
                   ))}
@@ -1506,7 +1530,7 @@ export function GuestDashboard() {
                   </p>
                   <Link
                     to="/#rooms"
-                    className="inline-block mt-4 px-4 py-2 rounded-lg bg-[#B08D57] text-white text-xs font-semibold hover:bg-[#9C7A47] transition-colors"
+                    className="inline-block mt-4 px-4 py-2 rounded-lg bg-[#8A6A35] text-white text-xs font-semibold hover:bg-[#735628] transition-colors"
                   >
                     Explore Rooms & Submit Inquiry
                   </Link>
@@ -1543,8 +1567,8 @@ export function GuestDashboard() {
                             {inq.referenceId}
                           </span>
                           <span className="text-gray-300">·</span>
-                          <span className="text-xs font-semibold text-gray-700 capitalize">
-                            {inq.roomId?.replace(/-/g, ' ')}
+                          <span className="text-xs font-semibold text-gray-700">
+                            {formatRoomDisplayName(inq.roomId)}
                           </span>
                         </div>
                         <span
@@ -1562,7 +1586,8 @@ export function GuestDashboard() {
                           <div className="flex items-center gap-1.5">
                             <Calendar aria-hidden="true" className="w-3.5 h-3.5 text-gray-400" />
                             <span>
-                              {inq.checkInDate} &rarr; {inq.checkOutDate || 'TBD'}
+                              {formatHumanReadableDate(inq.checkInDate)} &rarr;{' '}
+                              {formatHumanReadableDate(inq.checkOutDate, 'TBD')}
                             </span>
                           </div>
                         )}
@@ -1589,8 +1614,11 @@ export function GuestDashboard() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => void handleInspectInquiry(inq)}
-                          className="font-semibold text-[#1F3A5F] hover:text-[#B08D57] hover:underline cursor-pointer"
+                          onClick={(e) => {
+                            detailTriggerRef.current = e.currentTarget;
+                            void handleInspectInquiry(inq);
+                          }}
+                          className="font-semibold text-[#1F3A5F] hover:text-[#8A6A35] hover:underline cursor-pointer"
                         >
                           View Details
                         </button>
@@ -1611,17 +1639,14 @@ export function GuestDashboard() {
           aria-modal="true"
           aria-labelledby="guest-inquiry-detail-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-          onClick={() => {
-            detailAbortRef.current?.abort();
-            setSelectedInquiry(null);
-            setDetailError(null);
-          }}
+          onClick={closeDetailModal}
         >
           <div
-            className="w-full max-w-lg bg-white rounded-2xl border border-[#C9D1DC] shadow-2xl overflow-hidden"
+            ref={detailModalRef}
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-2xl border border-[#C9D1DC] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#1F3A5F] text-white px-6 py-4 flex items-center justify-between border-b border-[#B08D57]/40">
+            <div className="sticky top-0 z-10 bg-[#1F3A5F] text-white px-6 py-4 flex items-center justify-between border-b border-[#B08D57]/40 rounded-t-2xl">
               <div>
                 <p className="text-[11px] uppercase tracking-wider text-[#E5C996] font-semibold">
                   Inquiry Record
@@ -1632,12 +1657,9 @@ export function GuestDashboard() {
               </div>
               <button
                 type="button"
+                autoFocus
                 aria-label="Close inquiry details"
-                onClick={() => {
-                  detailAbortRef.current?.abort();
-                  setSelectedInquiry(null);
-                  setDetailError(null);
-                }}
+                onClick={closeDetailModal}
                 className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -1681,8 +1703,8 @@ export function GuestDashboard() {
                 </div>
                 <div>
                   <dt className="text-[#64748B]">Room Category</dt>
-                  <dd className="font-semibold capitalize mt-0.5">
-                    {selectedInquiry.roomId?.replace(/-/g, ' ')}
+                  <dd className="font-semibold mt-0.5">
+                    {formatRoomDisplayName(selectedInquiry.roomId)}
                   </dd>
                 </div>
                 <div>
@@ -1693,11 +1715,15 @@ export function GuestDashboard() {
                 </div>
                 <div>
                   <dt className="text-[#64748B]">Check-In Date</dt>
-                  <dd className="font-semibold mt-0.5">{selectedInquiry.checkInDate || 'Not specified'}</dd>
+                  <dd className="font-semibold mt-0.5">
+                    {formatHumanReadableDate(selectedInquiry.checkInDate)}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-[#64748B]">Check-Out Date</dt>
-                  <dd className="font-semibold mt-0.5">{selectedInquiry.checkOutDate || 'Not specified'}</dd>
+                  <dd className="font-semibold mt-0.5">
+                    {formatHumanReadableDate(selectedInquiry.checkOutDate)}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-[#64748B]">Submitted</dt>

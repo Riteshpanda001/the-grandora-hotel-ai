@@ -1,11 +1,11 @@
 # Multilingual RAG Verification Report — The Grandora Hotel
 
 **Initial Phase:** Step 6B Task 1 & Part 2 (`2026-12-17`)  
-**Final Re-Verification:** Step 6B Part 5 Task 2 (`2026-12-18`)  
+**Final Post-Correction Re-Verification:** Step 6B Part 5 Tasks 3D & 4C (`2026-12-18`)  
 **Active Model Configuration (Verified Unchanged):** Primary `gemini-3.5-flash-lite` | Fallbacks `["gemini-flash-lite-latest", "gemini-3-flash-preview"]` (`LLM_PROVIDER=gemini`)  
 **Vector Store (Verified Intact):** `45` indexed chunks, `FastLocalEmbedding` (`dimension = 384`, `vocab_signature = 3cac2db2e692b69384a687ce231101de0ab67ac21658b3bfe02f69bb6e43004b`)  
-**Evaluation Dataset:** `backend/tests/rag_eval_dataset.json` (**`85` deterministic cases**)  
-**Regression Baseline:** `127 passed` backend `pytest` tests (`0` failed, `0` skipped)
+**Evaluation Dataset:** `backend/tests/rag_eval_dataset.json` (**`97` deterministic cases**: `78` supported + `19` negative/refusal, expanded from `85`)  
+**Regression Baseline:** `128 passed` backend `pytest` tests (`0` failed, `0` skipped, `8` deprecation/test-key warnings) + `79 passed` frontend Vitest tests (`207` total)
 
 ---
 
@@ -75,3 +75,16 @@ Executed directly against `RAGPipeline` + `GeminiProvider` (`gemini-3.5-flash-li
 - **Gemini Configuration (`get_settings()`):** `LLM_PROVIDER = "gemini"`, `GEMINI_MODEL = "gemini-3.5-flash-lite"`, `GEMINI_FALLBACK_MODELS = ["gemini-flash-lite-latest", "gemini-3-flash-preview"]` (unmodified; `GEMINI_API_KEY` redacted).
 - **Vector Store (`backend/vector_store/store_info.json`):** `chunk_count = 45`, `embedding_model = "FastLocalEmbedding"`, `dimension = 384`, `vocab_signature = "3cac2db2e692b69384a687ce231101de0ab67ac21658b3bfe02f69bb6e43004b"` (unmodified).
 - **Full Regression Context (Executed in Part 5 Task 1):** `127/127` backend `pytest` passed (`31.88s`), `79/79` frontend Vitest passed (`15.72s`), `0` TS errors, `0` CVEs across `requirements.txt`, `requirements-ml.txt`, and `frontend` `npm audit`.
+
+---
+
+## 6. Step 6B Part 5 Tasks 3D & 4C Follow-Up Correction & Final Verification (`2026-12-18`)
+
+- **Retrieval Fixes Implemented (Task 3D):** Updated [rag_pipeline.py](../../../backend/app/rag/rag_pipeline.py) (`_extract_prior_entity_anchor()`, explicit room/topic-switch preservation, and OOV unknown follow-up isolation) and [retriever.py](../../../backend/app/rag/retriever.py) (`_SPEC_OCCUPANCY_TOKENS` boosting, multi-token attribute clause anchoring in `_extract_subqueries()`, and natural `[p3_c4, p3_c5]` table-header ordering).
+- **Expanded Dataset & Unit Tests (`97` Deterministic Cases):** Preserved all `85` original cases and added `12` follow-up/switch/occupancy regression cases in `backend/tests/rag_eval_dataset.json` (**`78` supported + `19` negative/refusal = `97` total** across all `22` categories: `follow_up` `10`, `hindi_devanagari` `13`, `odia_script` `12`, `english_hotel` `12`, `topic_switch` `4`, `unsupported_information` `8`, `prompt_injection` `9`, etc.), plus `test_task3d_deluxe_and_multiturn_followup_entity_anchoring()` in `backend/tests/test_rag_assistant_step3.py`.
+- **Final Task 4C Verification Results (`2026-12-18`):**
+  - **Full Backend Regression (`pytest`):** **`128 passed` (`29.24s`, `8` warnings)**, verifying all `97/97` deterministic RAG evaluation cases (`0` failures).
+  - **Controlled Live Gemini Capacity Follow-Ups (Uncached Post-Correction Runs):**
+    - `hi_deluxe_cap_final` (Hindi Devanagari Deluxe capacity follow-up): **`3514.5ms`**, `Google Gemini (gemini-3.5-flash-lite)`, pages `[3, 4, 7, 8]` (`p3_c4` #1) -> pure Hindi citing `अधिकतम 2 वयस्क (adults) और 1 बच्चा (child), यानी कुल मिलाकर अधिकतम 3 मेहमान`, `Section 2.1`, `9692229676`.
+    - `or_deluxe_cap_final` (Odia script Deluxe capacity follow-up): **`2030.7ms`**, `Google Gemini (gemini-3.5-flash-lite)`, pages `[3, 4, 7, 8]` (`p3_c4` #1) -> pure Odia citing `ସର୍ବାଧିକ ୨ ଜଣ ବୟସ୍କ ଏବଂ ୧ ଜଣ ଶିଶୁ (ସର୍ବମୋଟ ୩ ଜଣ ଅତିଥି)`, `9692229676`.
+    - *(Task 3D English checks also confirmed Deluxe Room `2 adults, 1 child, 3 guests` in `2203.7ms` and Luxury Suite `2 adults, up to 2 children, 4 guests` in `10796.8ms`.)*

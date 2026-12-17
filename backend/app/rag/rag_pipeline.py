@@ -54,6 +54,26 @@ class _BoundedTTLCache:
                 self._store.popitem(last=False)
 
 
+_ATTRIBUTE_FOLLOWUP_PREDICATES = {
+    "rate", "price", "prices", "tariff", "tariffs", "cost", "fee", "fees",
+    "charge", "charges", "nightly", "night", "nights", "gst", "tax", "taxes",
+    "timing", "timings", "time", "hours", "hour", "rule", "rules", "policy",
+    "policies", "detail", "details", "stay", "stays", "published", "indicative",
+    "exclude", "excluded", "excluding", "include", "included", "including",
+    "available", "availability", "provide", "offer", "many", "much", "per",
+    "often", "long", "much", "tell",
+}
+
+_PRIMARY_TOPIC_ENTITIES = {
+    "deluxe", "premium", "executive", "luxury", "family",
+    "banquet", "conference", "pool", "swimming", "laundry",
+    "pet", "parking", "fitness", "dining", "restaurant", "aurelia",
+    "airport", "station", "check", "cancellation", "refund", "extra",
+}
+
+_ROOM_ENTITY_TOKENS = {"deluxe", "premium", "executive", "luxury", "family"}
+
+
 class RAGPipeline:
     """Coordinates retrieval and generation into a unified, grounded workflow."""
 
@@ -72,10 +92,27 @@ class RAGPipeline:
             request.preferred_language,
         )
 
+    @staticmethod
+    def _extract_prior_entity_anchor(prior_text: str) -> str:
+        """
+        Extracts the primary subject/entity anchor (such as 'deluxe room' or
+        'grand banquet hall') from a prior guest turn while discarding irrelevant
+        pricing/timing predicate words that could dilute follow-up attribute queries.
+        """
+        normalized_prior = normalize_query_for_retrieval(prior_text)
+        ordered_tokens = TheGrandoraRetriever._tokenize_ordered(normalized_prior)
+        has_predicate_noise = any(tok in _ATTRIBUTE_FOLLOWUP_PREDICATES for tok in ordered_tokens)
+        anchor_tokens = [tok for tok in ordered_tokens if tok not in _ATTRIBUTE_FOLLOWUP_PREDICATES]
+        if anchor_tokens and not has_predicate_noise:
+            # Preserve prior text verbatim when it contains no competing pricing/timing predicates
+            return prior_text.strip()
+        return " ".join(anchor_tokens).strip()
+
     def build_retrieval_query(self, request: ChatRequest) -> str:
         """
         Enriches genuinely elliptical or pronoun-based follow-up queries with recent guest
-        context without polluting independent topic-switch questions.
+        entity context while avoiding irrelevant pricing predicate leakage and preserving
+        explicit room/topic switches and out-of-domain guardrails.
         """
         base = request.message.strip()
         if not request.conversation_history:
@@ -83,17 +120,37 @@ class RAGPipeline:
 
         lower_text = base.lower()
         lower_words = set(lower_text.replace("?", " ").replace(".", " ").split())
-        followup_cues = {
+        pronoun_cues = {
             "it", "its", "they", "them", "their", "this", "that",
             "those", "there", "these", "same", "both", "more", "above", "else",
         }
-        has_anaphora = (
-            bool(lower_words & followup_cues)
-            or lower_text.startswith(("what about", "how about", "and what", "and how", "what else"))
-            or any(cue in base for cue in MULTILINGUAL_FOLLOWUP_CUES)
-        )
-        domain_tokens = TheGrandoraRetriever._tokenize(base)
-        needs_context = has_anaphora or len(domain_tokens) <= 1
+        has_pronoun = bool(lower_words & pronoun_cues) or any(cue in base for cue in MULTILINGUAL_FOLLOWUP_CUES)
+        has_conversational_prefix = lower_text.startswith(("what about", "how about", "and what", "and how", "what else"))
+
+        base_norm = normalize_query_for_retrieval(base)
+        base_tokens = set(TheGrandoraRetriever._tokenize_ordered(base_norm))
+
+        # Preserve out-of-vocabulary unknown entity rejections without leaking prior room context
+        corpus_vocab = self.retriever._get_corpus_vocab() if hasattr(self.retriever, "_get_corpus_vocab") else set()
+        if corpus_vocab and base_tokens:
+            corrected_base = self.retriever._correct_query_tokens(base_tokens, corpus_vocab)
+            allowed_non_kb = _ATTRIBUTE_FOLLOWUP_PREDICATES | {"wifi", "guest", "adult", "children", "bed"}
+            unknown_entities = [
+                tok
+                for tok in corrected_base
+                if tok not in corpus_vocab and tok not in allowed_non_kb and not tok.isdigit() and len(tok) >= 4
+            ]
+            if unknown_entities and not (corrected_base & _ROOM_ENTITY_TOKENS):
+                return base
+
+        # If the follow-up explicitly switches to a new primary room/topic entity
+        # (for example, "What about the Executive Suite?" or "What are swimming pool timings?"),
+        # do not prepend the previous turn's entity.
+        base_primary_entities = base_tokens & _PRIMARY_TOPIC_ENTITIES
+        if base_primary_entities and (not has_pronoun or bool(base_tokens & _ROOM_ENTITY_TOKENS)):
+            return base
+
+        needs_context = has_pronoun or has_conversational_prefix or len(base_tokens) <= 1
         if not needs_context:
             return base
 
@@ -104,6 +161,13 @@ class RAGPipeline:
         ]
         if not prior_user_msgs:
             return base
+
+        # Prefer the most recent prior turn containing a non-generic entity anchor
+        for prior_msg in reversed(prior_user_msgs):
+            anchor = self._extract_prior_entity_anchor(prior_msg)
+            if anchor:
+                return f"{anchor} {base}".strip()
+
         return f"{prior_user_msgs[-1]} {base}"
 
     _build_retrieval_query = build_retrieval_query

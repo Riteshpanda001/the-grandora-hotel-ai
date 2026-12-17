@@ -27,7 +27,8 @@ _STOPWORDS = {
     "ka", "ke", "ki", "ko", "kya", "hai", "hain", "aur", "au", "ebam", "se", "mein",
     "par", "ra", "re", "pain", "kete", "kebe", "keun", "achhi", "thila", "kitna",
     "kitni", "kitne", "kaise", "kahan", "kab", "karne", "karein", "pehle", "ek", "kuch",
-    "bhi", "nahi", "haan",
+    "bhi", "nahi", "haan", "rah", "rahe", "thahar", "kaisa", "kaisi", "ethire",
+    "rahiparibe", "jan", "jana", "byabastha", "vyavastha",
 }
 
 _GENERIC_DOMAIN_TOKENS = {
@@ -35,6 +36,16 @@ _GENERIC_DOMAIN_TOKENS = {
     "offer", "provide", "rule", "policy", "detail", "hour", "stay", "room", "service",
     "option", "list", "information", "facility", "amenity",
 }
+
+_PRIMARY_ENTITY_TOKENS = {
+    "deluxe", "premium", "executive", "luxury", "family",
+    "banquet", "conference", "pool", "swimming", "laundry",
+    "pet", "parking", "fitness", "dining", "restaurant", "aurelia",
+    "airport", "station", "check", "cancellation", "refund", "extra",
+}
+
+_ROOM_TIER_TOKENS = {"deluxe", "premium", "executive", "luxury", "family"}
+_SPEC_OCCUPANCY_TOKENS = {"guest", "adult", "children", "bed", "beds", "configuration", "sq", "occupancy"}
 
 _QUERY_TOKEN_ALIASES = {
     "pickup": "pick",
@@ -47,6 +58,11 @@ _QUERY_TOKEN_ALIASES = {
     "samaya": "timing",
     "size": "sq",
     "capacity": "guest",
+    "occupancy": "guest",
+    "occupant": "guest",
+    "occupants": "guest",
+    "person": "guest",
+    "people": "guest",
     "timeline": "day",
     "timline": "day",
 }
@@ -66,17 +82,25 @@ class TheGrandoraRetriever:
         return token
 
     @classmethod
-    def _tokenize(cls, text: str) -> set[str]:
+    def _tokenize_ordered(cls, text: str) -> List[str]:
         normalized_text = normalize_query_for_retrieval(text) if contains_indic_script(text) else text
-        tokens: set[str] = set()
+        tokens: List[str] = []
+        seen: set[str] = set()
         for raw_tok in re.findall(r"[a-z0-9]{2,}", normalized_text.lower()):
             if raw_tok in _STOPWORDS:
                 continue
             norm = cls._normalize_token(raw_tok)
             if norm in _STOPWORDS:
                 continue
-            tokens.add(_QUERY_TOKEN_ALIASES.get(raw_tok, _QUERY_TOKEN_ALIASES.get(norm, norm)))
+            canonical = _QUERY_TOKEN_ALIASES.get(raw_tok, _QUERY_TOKEN_ALIASES.get(norm, norm))
+            if canonical not in seen:
+                seen.add(canonical)
+                tokens.append(canonical)
         return tokens
+
+    @classmethod
+    def _tokenize(cls, text: str) -> set[str]:
+        return set(cls._tokenize_ordered(text))
 
     def _get_corpus_vocab(self) -> set[str]:
         vocab: set[str] = set()
@@ -119,18 +143,26 @@ class TheGrandoraRetriever:
         # Primary entity anchor: prefer non-generic terms from the main/trailing clause deterministically
         tail_tokens = clause_tokens_list[-1] if clause_tokens_list else set()
         ordered_candidates = list(dict.fromkeys(sorted(tail_tokens) + sorted(all_tokens)))
-        entity_hints = [
+        primary_hints = [t for t in ordered_candidates if t in _PRIMARY_ENTITY_TOKENS]
+        entity_hints = primary_hints or [
             t
             for t in ordered_candidates
             if t not in _GENERIC_DOMAIN_TOKENS and not t.isdigit() and t not in {"published", "nightly", "standard"}
         ]
         meaningful: List[str] = []
         for toks, p in zip(clause_tokens_list, parts):
-            if len(toks) >= 2:
+            has_primary_entity = bool(toks & _PRIMARY_ENTITY_TOKENS)
+            if len(toks) >= 2 and (has_primary_entity or not entity_hints or not (toks & (_GENERIC_DOMAIN_TOKENS | _SPEC_OCCUPANCY_TOKENS))):
                 meaningful.append(p)
+            elif len(toks) >= 2 and not has_primary_entity and entity_hints:
+                # Anchor multi-token follow-up clauses whose tokens are attribute/domain terms (e.g., "How many guests can stay in it?")
+                anchor = sorted(toks | set(entity_hints[:2]))
+                meaningful.append(" ".join(anchor))
             elif len(toks) == 1 and entity_hints:
                 anchor = sorted(toks | set(entity_hints[:3]))
                 meaningful.append(" ".join(anchor))
+            elif len(toks) >= 2:
+                meaningful.append(p)
         return meaningful if len(meaningful) >= 2 else []
 
     def _score_query(self, query: str, k: int, threshold: float) -> List[Tuple[Document, float]]:
@@ -150,6 +182,9 @@ class TheGrandoraRetriever:
             return []
 
         asks_meta = bool(query_tokens & {"pending", "confirmation", "rule", "gst", "register", "draft", "version"})
+        target_rooms = query_tokens & _ROOM_TIER_TOKENS
+        asks_room_specs = bool(target_rooms and (query_tokens & _SPEC_OCCUPANCY_TOKENS))
+
         reranked: List[Tuple[Document, float]] = []
         for doc, vec_score in raw_results:
             doc_tokens = self._tokenize(doc.page_content)
@@ -161,6 +196,19 @@ class TheGrandoraRetriever:
                     combined = min(1.0, (0.65 * float(vec_score)) + (0.35 * overlap))
             else:
                 combined = float(vec_score)
+
+            # When querying a specific room category's Section 2.1 occupancy/size/bed details,
+            # boost matching Section 2.1 spec chunks (p3_c4 / p3_c5) and down-weight off-room policy chunks
+            if target_rooms:
+                matches_target_room = target_rooms <= doc_tokens
+                if asks_room_specs:
+                    is_room_spec_chunk = bool(
+                        doc_tokens & {"sq", "configuration", "adult", "twin", "queen", "accommodation"}
+                    )
+                    if matches_target_room and is_room_spec_chunk:
+                        combined = min(1.0, combined + 0.22)
+                    elif not (doc_tokens & _ROOM_TIER_TOKENS):
+                        combined *= 0.55
 
             # Prefer primary authoritative sections (pages 3-9) over Page 2 rules / Page 10 register summary
             page_num = doc.metadata.get("page_number")
@@ -229,7 +277,44 @@ class TheGrandoraRetriever:
                 _push_unique(doc, score)
 
         source_chunks: List[SourceChunk] = []
-        for doc, score in ordered_candidates[:k]:
+        selected = ordered_candidates[:k]
+
+        # For Section 2.1 split room-category table rows (p3_c5 without headers), ensure the
+        # table-header chunk (p3_c4) immediately precedes p3_c5 in natural document reading order
+        # so the column schema (Max adults / Max children / Max guests) stays aligned with row values.
+        query_norm_tokens = self._tokenize(search_text)
+        if k >= 2 and (query_norm_tokens & _ROOM_TIER_TOKENS) and (query_norm_tokens & _SPEC_OCCUPANCY_TOKENS):
+            c5_idx = next(
+                (i for i, (d, _) in enumerate(selected) if str(d.metadata.get("chunk_id", "")).endswith("p3_c5")),
+                None,
+            )
+            if c5_idx is not None:
+                c4_idx = next(
+                    (i for i, (d, _) in enumerate(selected) if str(d.metadata.get("chunk_id", "")).endswith("p3_c4")),
+                    None,
+                )
+                c4_pair = (
+                    selected.pop(c4_idx)
+                    if c4_idx is not None
+                    else next(
+                        (
+                            (d, max(0.5, selected[0][1] - 0.01))
+                            for d in getattr(self.vector_store, "documents", [])
+                            if str(d.metadata.get("chunk_id", "")).endswith("p3_c4")
+                        ),
+                        None,
+                    )
+                )
+                if c4_pair is not None:
+                    # Insert p3_c4 right before p3_c5 (at top if p3_c5 was #1) and keep top k
+                    insert_at = next(
+                        (i for i, (d, _) in enumerate(selected) if str(d.metadata.get("chunk_id", "")).endswith("p3_c5")),
+                        0,
+                    )
+                    selected.insert(insert_at, c4_pair)
+                    selected = selected[:k]
+
+        for doc, score in selected:
             chunk_id = doc.metadata.get("chunk_id", f"chunk_{len(source_chunks) + 1}")
             doc_name = doc.metadata.get("source", "The Grandora Hotel Knowledge Base")
             page_num = doc.metadata.get("page_number")

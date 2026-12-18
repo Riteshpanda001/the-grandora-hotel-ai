@@ -11,7 +11,7 @@ export function HeroSection({ onExploreRooms }: HeroSectionProps) {
   return (
     <section
       id="home"
-      className="relative min-h-[max(86vh,620px)] pt-20 pb-12 sm:pt-24 sm:pb-16 flex items-center overflow-hidden bg-[#1F3A5F]"
+      className="relative md:min-h-[85vh] pt-24 pb-10 sm:pt-24 sm:pb-12 flex items-center overflow-hidden bg-[#1F3A5F]"
     >
       {/* Background photograph */}
       <ResilientImage
@@ -32,14 +32,14 @@ export function HeroSection({ onExploreRooms }: HeroSectionProps) {
         className="absolute inset-0 bg-gradient-to-t from-[#1F3A5F]/80 via-transparent to-[#1F3A5F]/40"
       />
 
-      <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-28 pb-20">
+      <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-2 pb-4">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
           className="max-w-2xl"
         >
-          <div className="mb-5">
+          <div className="mb-4">
             <img
               src="/assets/grandora-logo-clean.png"
               alt="The Grandora Hotel Logo"
@@ -51,7 +51,7 @@ export function HeroSection({ onExploreRooms }: HeroSectionProps) {
             Welcome to The Grandora Hotel
           </p>
 
-          <div aria-hidden="true" className="w-16 h-[2px] bg-[#B08D57] mt-4 mb-6" />
+          <div aria-hidden="true" className="w-16 h-[2px] bg-[#B08D57] mt-3.5 mb-5" />
 
           <h1
             className="font-serif font-semibold text-white leading-[1.12] tracking-tight"
@@ -60,11 +60,11 @@ export function HeroSection({ onExploreRooms }: HeroSectionProps) {
             Experience Luxury, Comfort &amp; Exceptional Hospitality
           </h1>
 
-          <p className="mt-5 text-base sm:text-lg text-white/90 leading-relaxed max-w-xl">
+          <p className="mt-4 text-base sm:text-lg text-white/90 leading-relaxed max-w-xl">
             A full-service hotel for business, leisure and family stays located near NIST in Brahmapur (Berhampur), Odisha. 24-hour front desk and guest services.
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-4">
+          <div className="mt-7 flex flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={onExploreRooms}

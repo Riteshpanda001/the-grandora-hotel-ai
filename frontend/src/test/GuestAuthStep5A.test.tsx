@@ -635,4 +635,84 @@ describe('Step 5A GuestAuthModal security, lifecycle, and callback flows', () =>
     expect(screen.queryByDisplayValue('OldPass123!')).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue('UpdatedPass123!')).not.toBeInTheDocument();
   });
+
+  it('clears stale registration password and confirmation validation errors on relevant input edit while preserving unrelated validation and server auth errors', async () => {
+    mockSupabaseAuth.signUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: { message: 'Temporary signup service unavailability' },
+    });
+    mockSupabaseAuth.signInWithPassword.mockResolvedValue({
+      data: { user: null, session: null },
+      error: { message: 'Invalid login credentials' },
+    });
+
+    renderAppAt(['/register']);
+    expect(await screen.findByText(/Guest Registration/i)).toBeInTheDocument();
+
+    const nameInput = screen.getByLabelText(/Full Name/i);
+    const emailInput = screen.getByLabelText(/Email Address/i);
+    const pwdInput = screen.getByLabelText(/^Password \(min\. 8 characters\)/i);
+    const confirmInput = screen.getByLabelText(/Confirm Password/i);
+    const submitBtn = screen.getByRole('button', { name: /Create Guest Account/i });
+
+    // 1. Trigger short-password error -> keep when editing unrelated field, clear when editing password
+    fireEvent.change(nameInput, { target: { value: 'Aarav Sen' } });
+    fireEvent.change(emailInput, { target: { value: 'aarav.test@example.com' } });
+    fireEvent.change(pwdInput, { target: { value: '123456' } });
+    fireEvent.change(confirmInput, { target: { value: '123456' } });
+    fireEvent.click(submitBtn);
+
+    expect(await screen.findByText(/Password must be at least 8 characters long\./i)).toBeInTheDocument();
+    expect(mockSupabaseAuth.signUp).not.toHaveBeenCalled();
+
+    // Unrelated field edit does not dismiss password error
+    fireEvent.change(nameInput, { target: { value: 'Aarav Kumar' } });
+    expect(screen.getByText(/Password must be at least 8 characters long\./i)).toBeInTheDocument();
+
+    // Editing #signup-password clears stale short-password error before next submit
+    fireEvent.change(pwdInput, { target: { value: '12345678' } });
+    expect(screen.queryByText(/Password must be at least 8 characters long\./i)).not.toBeInTheDocument();
+
+    // 12345678 is rejected on submit for missing lowercase without calling Supabase
+    fireEvent.change(confirmInput, { target: { value: '12345678' } });
+    fireEvent.click(submitBtn);
+    expect(await screen.findByText(/Password must include at least one lowercase letter/i)).toBeInTheDocument();
+    expect(mockSupabaseAuth.signUp).not.toHaveBeenCalled();
+
+    // 2. Trigger password mismatch error -> editing either password field clears it
+    fireEvent.change(pwdInput, { target: { value: 'ValidPass1!' } });
+    expect(screen.queryByText(/Password must include at least one lowercase letter/i)).not.toBeInTheDocument();
+    fireEvent.change(confirmInput, { target: { value: 'ValidPass2!' } });
+    fireEvent.click(submitBtn);
+    expect(await screen.findByText(/Passwords do not match\. Please ensure both passwords match\./i)).toBeInTheDocument();
+    expect(mockSupabaseAuth.signUp).not.toHaveBeenCalled();
+
+    fireEvent.change(confirmInput, { target: { value: 'ValidPass1!' } });
+    expect(screen.queryByText(/Passwords do not match\./i)).not.toBeInTheDocument();
+
+    // Re-trigger mismatch and confirm editing primary password clears mismatch too
+    fireEvent.change(confirmInput, { target: { value: 'ValidPass2!' } });
+    fireEvent.click(submitBtn);
+    expect(await screen.findByText(/Passwords do not match\./i)).toBeInTheDocument();
+    fireEvent.change(pwdInput, { target: { value: 'ValidPass2!' } });
+    expect(screen.queryByText(/Passwords do not match\./i)).not.toBeInTheDocument();
+
+    // 3. Server error during signup is preserved across field edits until next submit
+    fireEvent.click(submitBtn);
+    expect(await screen.findByText(/Temporary signup service unavailability/i)).toBeInTheDocument();
+    expect(mockSupabaseAuth.signUp).toHaveBeenCalledTimes(1);
+    fireEvent.change(pwdInput, { target: { value: 'AnotherValid1!' } });
+    expect(screen.getByText(/Temporary signup service unavailability/i)).toBeInTheDocument();
+
+    // 4. Meaningful sign-in server auth error is preserved while editing email/password
+    fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }));
+    expect(await screen.findByRole('heading', { name: /Guest Sign In/i })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'aarav.test@example.com' } });
+    fireEvent.change(screen.getByLabelText(/^Password \*/i), { target: { value: 'WrongPass1!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In to Guest Account/i }));
+    expect(await screen.findByText(/Incorrect email or password/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^Password \*/i), { target: { value: 'CorrectedPass1!' } });
+    expect(screen.getByText(/Incorrect email or password/i)).toBeInTheDocument();
+  });
 });

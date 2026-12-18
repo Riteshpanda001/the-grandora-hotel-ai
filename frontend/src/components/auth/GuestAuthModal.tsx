@@ -44,6 +44,20 @@ interface GuestAuthModalProps {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+type AuthViewFields = 'fullName' | 'email' | 'currentPassword' | 'password' | 'confirmPassword';
+type ValidationErrorScope = AuthViewFields | 'passwordPair';
+
+function classifyPasswordChangeErrorScope(message: string): ValidationErrorScope {
+  const lower = message.toLowerCase();
+  if (lower.includes('enter your current password')) {
+    return 'currentPassword';
+  }
+  if (lower.includes('do not match')) {
+    return 'passwordPair';
+  }
+  return 'password';
+}
+
 export function GuestAuthModal({
   isOpen,
   onClose,
@@ -94,6 +108,7 @@ export function GuestAuthModal({
   // Operational States
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [validationErrorScope, setValidationErrorScope] = useState<ValidationErrorScope | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [pendingEmail, setPendingEmail] = useState<string>('');
   const [resendCooldown, setResendCooldown] = useState<number>(0);
@@ -124,28 +139,58 @@ export function GuestAuthModal({
     setShowConfirmPassword(false);
   }, []);
 
+  const setValidationError = useCallback((message: string, scope: ValidationErrorScope) => {
+    setErrorMessage(message);
+    setValidationErrorScope(scope);
+  }, []);
+
+  const setServerError = useCallback((message: string) => {
+    setErrorMessage(message);
+    setValidationErrorScope(null);
+  }, []);
+
+  const clearAuthError = useCallback(() => {
+    setErrorMessage(null);
+    setValidationErrorScope(null);
+  }, []);
+
+  const clearValidationOnEdit = useCallback(
+    (editedField: AuthViewFields) => {
+      if (!validationErrorScope) return;
+      const matches =
+        validationErrorScope === editedField ||
+        (validationErrorScope === 'passwordPair' &&
+          (editedField === 'password' || editedField === 'confirmPassword'));
+      if (matches) {
+        setErrorMessage(null);
+        setValidationErrorScope(null);
+      }
+    },
+    [validationErrorScope]
+  );
+
   const switchView = useCallback(
     (nextView: AuthView, options?: { preserveNotices?: boolean }) => {
       clearPortalTimer();
       clearSensitiveFields();
       if (!options?.preserveNotices) {
-        setErrorMessage(null);
+        clearAuthError();
         setSuccessMessage(null);
       }
       setView(nextView);
     },
-    [clearPortalTimer, clearSensitiveFields]
+    [clearPortalTimer, clearSensitiveFields, clearAuthError]
   );
 
   const handleClose = useCallback(() => {
     clearPortalTimer();
     clearSensitiveFields();
-    setErrorMessage(null);
+    clearAuthError();
     setSuccessMessage(null);
     clearAuthLinkError?.();
     clearAuthLinkNotice?.();
     onClose();
-  }, [clearPortalTimer, clearSensitiveFields, clearAuthLinkError, clearAuthLinkNotice, onClose]);
+  }, [clearPortalTimer, clearSensitiveFields, clearAuthError, clearAuthLinkError, clearAuthLinkNotice, onClose]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -200,6 +245,7 @@ export function GuestAuthModal({
     }
 
     setErrorMessage(authLinkError || null);
+    setValidationErrorScope(null);
     setSuccessMessage(null);
     clearSensitiveFields();
 
@@ -260,17 +306,17 @@ export function GuestAuthModal({
     e.preventDefault();
     if (submittingRef.current) return;
 
-    setErrorMessage(null);
+    clearAuthError();
     setSuccessMessage(null);
     clearAuthLinkError?.();
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
-      setErrorMessage('Please enter a valid email address.');
+      setValidationError('Please enter a valid email address.', 'email');
       return;
     }
     if (!password) {
-      setErrorMessage('Please enter your password.');
+      setValidationError('Please enter your password.', 'password');
       return;
     }
 
@@ -284,12 +330,12 @@ export function GuestAuthModal({
       if (error) {
         const msg = error.message.toLowerCase();
         if (msg.includes('invalid login credentials') || msg.includes('invalid_grant')) {
-          setErrorMessage('Incorrect email or password. Please verify your credentials or use Forgot Password.');
+          setServerError('Incorrect email or password. Please verify your credentials or use Forgot Password.');
         } else if (msg.includes('email not confirmed')) {
           setPendingEmail(trimmedEmail);
           switchView('verification-pending');
         } else {
-          setErrorMessage(error.message || 'Unable to sign in right now. Please try again.');
+          setServerError(error.message || 'Unable to sign in right now. Please try again.');
         }
         return;
       }
@@ -321,7 +367,7 @@ export function GuestAuthModal({
     e.preventDefault();
     if (submittingRef.current) return;
 
-    setErrorMessage(null);
+    clearAuthError();
     setSuccessMessage(null);
     clearAuthLinkError?.();
 
@@ -329,20 +375,20 @@ export function GuestAuthModal({
     const trimmedEmail = email.trim();
 
     if (!trimmedName || trimmedName.length < 2) {
-      setErrorMessage('Please enter your full name (minimum 2 characters).');
+      setValidationError('Please enter your full name (minimum 2 characters).', 'fullName');
       return;
     }
     if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
-      setErrorMessage('Please enter a valid email address.');
+      setValidationError('Please enter a valid email address.', 'email');
       return;
     }
     const pwdError = validateGuestPassword(password);
     if (pwdError) {
-      setErrorMessage(pwdError);
+      setValidationError(pwdError, 'password');
       return;
     }
     if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match. Please ensure both passwords match.');
+      setValidationError('Passwords do not match. Please ensure both passwords match.', 'passwordPair');
       return;
     }
 
@@ -365,7 +411,7 @@ export function GuestAuthModal({
           setPendingEmail(trimmedEmail);
           switchView('verification-pending');
         } else {
-          setErrorMessage(error.message || 'Registration could not be completed. Please try again.');
+          setServerError(error.message || 'Registration could not be completed. Please try again.');
         }
         return;
       }
@@ -406,11 +452,11 @@ export function GuestAuthModal({
     if (submittingRef.current || resendCooldown > 0 || !resendVerification) return;
     const targetEmail = (pendingEmail || email).trim();
     if (!targetEmail || !isValidEmail(targetEmail)) {
-      setErrorMessage('Please return to Sign In and enter a valid email address.');
+      setValidationError('Please return to Sign In and enter a valid email address.', 'email');
       return;
     }
 
-    setErrorMessage(null);
+    clearAuthError();
     setSuccessMessage(null);
     submittingRef.current = true;
     setSubmitting(true);
@@ -420,7 +466,7 @@ export function GuestAuthModal({
       if (!isMountedRef.current) return;
 
       if (error) {
-        setErrorMessage(error.message || 'Unable to resend verification email right now.');
+        setServerError(error.message || 'Unable to resend verification email right now.');
         return;
       }
 
@@ -439,13 +485,13 @@ export function GuestAuthModal({
     e.preventDefault();
     if (submittingRef.current) return;
 
-    setErrorMessage(null);
+    clearAuthError();
     setSuccessMessage(null);
     clearAuthLinkError?.();
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
-      setErrorMessage('Please enter the email address associated with your account.');
+      setValidationError('Please enter the email address associated with your account.', 'email');
       return;
     }
 
@@ -457,7 +503,7 @@ export function GuestAuthModal({
       if (!isMountedRef.current) return;
 
       if (error) {
-        setErrorMessage(error.message || 'Unable to send password recovery link. Please try again.');
+        setServerError(error.message || 'Unable to send password recovery link. Please try again.');
         return;
       }
 
@@ -477,11 +523,11 @@ export function GuestAuthModal({
     e.preventDefault();
     if (submittingRef.current) return;
 
-    setErrorMessage(null);
+    clearAuthError();
     setSuccessMessage(null);
 
     if (!session && !user) {
-      setErrorMessage(
+      setServerError(
         isRecoveryMode
           ? 'Your recovery link has expired or is no longer valid. Please request a new password reset link.'
           : 'Your session has expired. Please sign in again before changing your password.'
@@ -497,7 +543,7 @@ export function GuestAuthModal({
       requireCurrentPassword: isChangeFlow,
     });
     if (validationErr) {
-      setErrorMessage(validationErr);
+      setValidationError(validationErr, classifyPasswordChangeErrorScope(validationErr));
       return;
     }
 
@@ -517,7 +563,7 @@ export function GuestAuthModal({
           await expireSession?.();
           if (!isMountedRef.current) return;
         }
-        setErrorMessage(formatPasswordUpdateError(error, isRecoveryMode));
+        setServerError(formatPasswordUpdateError(error, isRecoveryMode));
         return;
       }
 
@@ -555,7 +601,7 @@ export function GuestAuthModal({
     submittingRef.current = true;
     setSubmitting(true);
     clearSensitiveFields();
-    setErrorMessage(null);
+    clearAuthError();
     setSuccessMessage(null);
 
     try {
@@ -802,7 +848,10 @@ export function GuestAuthModal({
                     required
                     autoComplete="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      clearValidationOnEdit('email');
+                      setEmail(e.target.value);
+                    }}
                     placeholder="name@example.com"
                     className="w-full pl-9 pr-3.5 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
@@ -830,7 +879,10 @@ export function GuestAuthModal({
                     required
                     autoComplete="current-password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      clearValidationOnEdit('password');
+                      setPassword(e.target.value);
+                    }}
                     placeholder="Enter your password"
                     className="w-full pl-9 pr-10 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
@@ -883,7 +935,10 @@ export function GuestAuthModal({
                     required
                     autoComplete="name"
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    onChange={(e) => {
+                      clearValidationOnEdit('fullName');
+                      setFullName(e.target.value);
+                    }}
                     placeholder="e.g. Ritesh Panda"
                     className="w-full pl-9 pr-3.5 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
@@ -902,7 +957,10 @@ export function GuestAuthModal({
                     required
                     autoComplete="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      clearValidationOnEdit('email');
+                      setEmail(e.target.value);
+                    }}
                     placeholder="name@example.com"
                     className="w-full pl-9 pr-3.5 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
@@ -923,7 +981,10 @@ export function GuestAuthModal({
                     maxLength={SUPABASE_MAX_PASSWORD_LENGTH}
                     autoComplete="new-password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      clearValidationOnEdit('password');
+                      setPassword(e.target.value);
+                    }}
                     placeholder="Create a strong password"
                     className="w-full pl-9 pr-10 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
@@ -956,7 +1017,10 @@ export function GuestAuthModal({
                     maxLength={SUPABASE_MAX_PASSWORD_LENGTH}
                     autoComplete="new-password"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => {
+                      clearValidationOnEdit('confirmPassword');
+                      setConfirmPassword(e.target.value);
+                    }}
                     placeholder="Confirm your password"
                     className="w-full pl-9 pr-10 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
@@ -1066,7 +1130,10 @@ export function GuestAuthModal({
                     required
                     autoComplete="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      clearValidationOnEdit('email');
+                      setEmail(e.target.value);
+                    }}
                     placeholder="name@example.com"
                     className="w-full pl-9 pr-3.5 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
@@ -1117,7 +1184,10 @@ export function GuestAuthModal({
                       required
                       autoComplete="current-password"
                       value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      onChange={(e) => {
+                        clearValidationOnEdit('currentPassword');
+                        setCurrentPassword(e.target.value);
+                      }}
                       placeholder="Enter current password"
                       className="w-full pl-9 pr-10 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                     />
@@ -1148,7 +1218,10 @@ export function GuestAuthModal({
                     maxLength={SUPABASE_MAX_PASSWORD_LENGTH}
                     autoComplete="new-password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      clearValidationOnEdit('password');
+                      setPassword(e.target.value);
+                    }}
                     placeholder="Enter new password"
                     className="w-full pl-9 pr-10 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
@@ -1181,7 +1254,10 @@ export function GuestAuthModal({
                     maxLength={SUPABASE_MAX_PASSWORD_LENGTH}
                     autoComplete="new-password"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => {
+                      clearValidationOnEdit('confirmPassword');
+                      setConfirmPassword(e.target.value);
+                    }}
                     placeholder="Confirm new password"
                     className="w-full pl-9 pr-10 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />

@@ -852,7 +852,7 @@ export function GuestAuthModal({
                       clearValidationOnEdit('email');
                       setEmail(e.target.value);
                     }}
-                    placeholder="name@example.com"
+                    placeholder="Enter your email address"
                     className="w-full pl-9 pr-3.5 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
                 </div>
@@ -939,7 +939,7 @@ export function GuestAuthModal({
                       clearValidationOnEdit('fullName');
                       setFullName(e.target.value);
                     }}
-                    placeholder="e.g. Ritesh Panda"
+                    placeholder="Enter your full name"
                     className="w-full pl-9 pr-3.5 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
                 </div>
@@ -961,7 +961,7 @@ export function GuestAuthModal({
                       clearValidationOnEdit('email');
                       setEmail(e.target.value);
                     }}
-                    placeholder="name@example.com"
+                    placeholder="Enter your email address"
                     className="w-full pl-9 pr-3.5 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
                 </div>
@@ -1134,7 +1134,7 @@ export function GuestAuthModal({
                       clearValidationOnEdit('email');
                       setEmail(e.target.value);
                     }}
-                    placeholder="name@example.com"
+                    placeholder="Enter your email address"
                     className="w-full pl-9 pr-3.5 py-2 text-sm rounded-md border border-[#C9D1DC] focus:outline-2 focus:outline-[#B08D57] text-[#1B1F27]"
                   />
                 </div>

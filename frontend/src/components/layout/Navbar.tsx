@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Menu, MessageSquareText, User as UserIcon, X, ShieldCheck } from 'lucide-react';
+import { Menu, User as UserIcon, X, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.tsx';
 import type { AuthView } from '../../types/auth.ts';
@@ -7,7 +7,7 @@ import { isSafeSectionHash } from '../../lib/redirect.ts';
 
 interface NavbarProps {
   activeSection: string;
-  onOpenAi: (initialPrompt?: string) => void;
+  onOpenAi?: (initialPrompt?: string) => void;
   onBookNow: () => void;
   onOpenAuth: (view?: AuthView) => void;
 }
@@ -22,7 +22,7 @@ const NAV_ITEMS = [
   { id: 'contact', label: 'Contact', href: '#contact' },
 ];
 
-export function Navbar({ activeSection, onOpenAi, onBookNow, onOpenAuth }: NavbarProps) {
+export function Navbar({ activeSection, onBookNow, onOpenAuth }: NavbarProps) {
   const { user, isAdmin } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -94,7 +94,7 @@ export function Navbar({ activeSection, onOpenAi, onBookNow, onOpenAuth }: Navba
         </a>
 
         {/* Center: Navigation links */}
-        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-6">
+        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-6 xl:gap-7">
           {NAV_ITEMS.map((item) => {
             const isActive = activeSection === item.id;
             return (
@@ -128,7 +128,7 @@ export function Navbar({ activeSection, onOpenAi, onBookNow, onOpenAuth }: Navba
           })}
         </nav>
 
-        {/* Right: Guest Portal, Admin Console (if authorized), Ask AI & Book Now */}
+        {/* Right: Guest Portal, Admin Console (if authorized) & Book Now */}
         <div className="hidden lg:flex items-center gap-3 shrink-0">
           {user && isAdmin && (
             <Link
@@ -171,18 +171,6 @@ export function Navbar({ activeSection, onOpenAi, onBookNow, onOpenAuth }: Navba
 
           <button
             type="button"
-            onClick={() => onOpenAi()}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap shrink-0 border transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57] ${
-              scrolled
-                ? 'border-[#C9D1DC] text-[#1F3A5F] hover:border-[#B08D57] hover:text-[#B08D57] bg-white'
-                : 'border-white/45 text-white hover:border-[#B08D57] hover:bg-[#1F3A5F]/60'
-            }`}
-          >
-            <MessageSquareText className="w-4 h-4 text-[#B08D57]" />
-            <span>Ask AI</span>
-          </button>
-          <button
-            type="button"
             onClick={onBookNow}
             className={`px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57] ${
               scrolled
@@ -195,20 +183,7 @@ export function Navbar({ activeSection, onOpenAi, onBookNow, onOpenAuth }: Navba
         </div>
 
         {/* Mobile Menu Trigger */}
-        <div className="flex lg:hidden items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => onOpenAi()}
-            aria-label="Open AI Hotel Assistant"
-            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-md text-xs font-medium whitespace-nowrap shrink-0 border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57] ${
-              scrolled
-                ? 'border-[#C9D1DC] text-[#1F3A5F] bg-white'
-                : 'border-white/40 text-white bg-[#1F3A5F]/40'
-            }`}
-          >
-            <MessageSquareText className="w-3.5 h-3.5 text-[#B08D57]" />
-            <span>Ask AI</span>
-          </button>
+        <div className="flex lg:hidden items-center shrink-0">
           <button
             ref={menuButtonRef}
             type="button"

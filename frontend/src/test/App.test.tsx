@@ -86,6 +86,7 @@ describe('Navbar navigation and responsive menu', () => {
     );
 
     expect(screen.getByText('The Grandora Hotel')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ask AI|Open AI Hotel Assistant/i })).not.toBeInTheDocument();
     const menuBtn = screen.getByLabelText('Open navigation menu');
     fireEvent.click(menuBtn);
     expect(screen.getByLabelText('Mobile navigation')).toBeInTheDocument();

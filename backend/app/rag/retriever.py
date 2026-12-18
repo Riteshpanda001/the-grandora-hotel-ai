@@ -6,7 +6,7 @@ to improve recall on hotel-specific terms (rates, room categories, timings, cont
 
 import difflib
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 from app.rag.document_loader import Document
 from app.rag.vector_store import TheGrandoraVectorStore
 from app.rag.prompt_template import is_secret_extraction_or_jailbreak

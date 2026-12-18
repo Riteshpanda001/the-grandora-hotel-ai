@@ -1,0 +1,74 @@
+# Render Blueprint for The Grandora Hotel (Free-Tier Portfolio / Staging Deployment)
+# Limitations on Render Free Tier:
+# 1. Local disk is ephemeral (SQLite database resets across deploys/restarts unless backed externally).
+# 2. Services spin down after 15 minutes of inactivity (~30-60s cold-start wake latency).
+# 3. Vector index auto-initializes from backend/knowledge_base/documents/ on empty startup (45 chunks, ~512 MB RAM compatible).
+# 4. Fill sync:false secrets, Supabase URLs, and CORS_ORIGINS in the Render Dashboard using isolated demo values.
+
+services:
+  - type: web
+    name: grandora-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --timeout-graceful-shutdown 15
+    healthCheckPath: /api/ready
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: REQUIRE_API_KEY
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_JWT_AUDIENCE
+        value: authenticated
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODELS
+        value: '["gemini-flash-lite-latest","gemini-3-flash-preview"]'
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: EMBEDDING_PROVIDER
+        value: local
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+
+  - type: web
+    name: grandora-frontend
+    runtime: node
+    plan: free
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: node dist-server/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: BACKEND_HOST
+        fromService:
+          type: web
+          name: grandora-backend
+          property: host
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false

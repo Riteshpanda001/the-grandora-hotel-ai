@@ -125,6 +125,10 @@ export function GuestAuthModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
   const prevInitialViewRef = useRef<AuthView>(initialView);
+  const onCloseRef = useRef(onClose);
+  const onNavigateDestinationRef = useRef(onNavigateDestination);
+  onCloseRef.current = onClose;
+  onNavigateDestinationRef.current = onNavigateDestination;
 
   useFocusTrap(isOpen, dialogRef);
 
@@ -194,8 +198,8 @@ export function GuestAuthModal({
     setSuccessMessage(null);
     clearAuthLinkError?.();
     clearAuthLinkNotice?.();
-    onClose();
-  }, [clearPortalTimer, clearSensitiveFields, clearAuthError, clearAuthLinkError, clearAuthLinkNotice, onClose]);
+    onCloseRef.current();
+  }, [clearPortalTimer, clearSensitiveFields, clearAuthError, clearAuthLinkError, clearAuthLinkNotice]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -237,9 +241,10 @@ export function GuestAuthModal({
         setSuccessMessage(null);
         clearAuthLinkError?.();
         clearAuthLinkNotice?.();
-        onClose();
-        if (onNavigateDestination) {
-          onNavigateDestination(sanitizeRedirectTarget(returnDestination, '#contact', true));
+        onCloseRef.current();
+        const dest = sanitizeRedirectTarget(returnDestination, '#contact', true);
+        if (onNavigateDestinationRef.current) {
+          onNavigateDestinationRef.current(dest);
         }
       } else {
         switchView('portal', { preserveNotices: true });
@@ -260,8 +265,6 @@ export function GuestAuthModal({
     clearAuthError,
     clearAuthLinkError,
     clearAuthLinkNotice,
-    onClose,
-    onNavigateDestination,
   ]);
 
   // Sync initial view and surface expired/invalid link errors cleanly on open or route view change

@@ -232,3 +232,16 @@ Recalculated strictly under the `13`-category / `158`-point rubric after Step 6C
   4. **Scheduled Off-Host SQLite & Vector Backups + Remaining Live UAT:** Configure automated host cron backups and complete remaining `<UAT_GUEST_ACCOUNT_1>` / Step 4B live checks + test-guest cleanup documented in [STEP6C_MANUAL_UAT_REPORT.md](../testing/STEP6C_MANUAL_UAT_REPORT.md).
 - **Optional Improvements (Non-Blocking for Core Launch):**
   - Remove or rotate optional `GROK_API_KEY`; add native Bengali/Telugu search transliteration or `sentence-transformers`; run `NVDA`/`VoiceOver` AT walkthrough (`UAT-R6`); upgrade Supabase plan for HIBP leaked-password protection; optional historical `git-filter-repo` privacy rewrite.
+
+---
+
+## 13. Final Post-Implementation Audit & Render Free-Tier Update (`2026-12-18`)
+
+Following UI refinements (100vh homepage hero, `Ask AI` navbar button removal, unified Dining 24-hour room service + `hotel-reception.webp` container, and Grandora AI promotional section), mandatory verified-guest authentication before inquiry submission (`POST /api/inquiries` `401`/`403`, pre-filled registration/sign-in handoff, `/auth/callback` draft restoration, and review confirmation), unused-import cleanups (`__dirname` in `frontend/server.ts`, `Phone` in `GuestDashboard.tsx`, `get_current_user` in `chat.py`, `Dict` in `retriever.py`, unused exceptions in `chat_service.py`), and Render free-tier blueprint preparation (`render.yaml`, dynamic `${PORT}` in `backend/Dockerfile` & `frontend/Dockerfile`, `BACKEND_HOST`/`BACKEND_HOSTPORT` URL normalization in `frontend/server.ts`):
+
+- **Consolidated Automated & Security Verification (`2026-12-18`):** `128/128` backend `pytest` (`compileall` + `pip check` clean), `97/97` RAG evaluation benchmark (`5.48s`), `14` frontend Vitest suites (`84` tests covering `MandatoryInquiryAuth.test.tsx` and Render gateway resolution), strict `tsc --noEmit --noUnusedLocals` (`0` errors), Vite + Express production build, `0` CVEs across `pip-audit` (`backend/requirements.txt`) and `npm audit`, live `:8000/api/ready` (`200`, schema `v7`, `45` chunks), `:3000/api/health` (`200`), anonymous `POST /api/inquiries` -> `401` on both `:3000` and `:8000`, `8/8` SPA routes (`200`), and SQLite `integrity_check = ok` (`0` FK violations, `3` preserved inquiries, `6` dispatches, `24` audits, `0` feedback).
+- **Updated Official Weighted Scores (`13` Categories / `158` Max Points):**
+  - **Overall Project Completion (Weighted):** **`94.20%`** (`148.0 / 158`)
+  - **Verified Functionality (Weighted):** **`90.43%`** (`142.5 / 158` — honest `-0.5` raw pt deduction in Category `2` Public Website `13.0 -> 12.5/14` until live Chromium/owner browser visual verification runs on the latest Hero/Dining/AI-promo/Mandatory-Inquiry UI updates, since live Chrome DevTools MCP is locally `BLOCKED` by missing `DevToolsActivePort`)
+  - **Security Readiness:** **`92.86%`** (`13.0 / 14`)
+  - **Production Deployment Readiness:** **`64.29%`** (`9.0 / 14` — ready for **Render free-tier portfolio / private staging** via [render.yaml](../../../render.yaml); **`NO-GO`** for **public hotel production** until Docker runtime testing, live HTTPS proxy/Supabase domain redirects, management sign-off & `DRAFT` removal, scheduled off-host backups, and final live interactive UAT complete).

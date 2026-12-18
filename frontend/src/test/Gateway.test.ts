@@ -714,4 +714,34 @@ describe('Express API Gateway integration', () => {
     });
     expect(diagRes.status).toBe(200);
   });
+
+  it('resolves Render BACKEND_HOSTPORT scheme automatically without throwing', async () => {
+    const upstream = await startMockUpstream((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ready: true }));
+    });
+    cleanups.push(upstream.close);
+
+    const parsed = new URL(upstream.baseUrl);
+    const prevFastapi = process.env.FASTAPI_URL;
+    const prevBackend = process.env.BACKEND_URL;
+    const prevHostport = process.env.BACKEND_HOSTPORT;
+    delete process.env.FASTAPI_URL;
+    delete process.env.BACKEND_URL;
+    process.env.BACKEND_HOSTPORT = parsed.host;
+    try {
+      const gw = await startGateway({ enableFrontend: false });
+      cleanups.push(gw.close);
+      const res = await fetch(`${gw.baseUrl}/api/ready`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ready: true });
+    } finally {
+      if (prevFastapi === undefined) delete process.env.FASTAPI_URL;
+      else process.env.FASTAPI_URL = prevFastapi;
+      if (prevBackend === undefined) delete process.env.BACKEND_URL;
+      else process.env.BACKEND_URL = prevBackend;
+      if (prevHostport === undefined) delete process.env.BACKEND_HOSTPORT;
+      else process.env.BACKEND_HOSTPORT = prevHostport;
+    }
+  });
 });

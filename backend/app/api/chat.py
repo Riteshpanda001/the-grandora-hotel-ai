@@ -23,7 +23,7 @@ from app.db.chat_repo import (
 )
 from app.core.config import get_settings
 from app.core.security import verify_api_key
-from app.core.auth import AuthenticatedUser, get_current_user, get_optional_user
+from app.core.auth import AuthenticatedUser, get_optional_user
 from app.core.rate_limit import rate_limit_chat
 from app.core.logging_config import logger
 

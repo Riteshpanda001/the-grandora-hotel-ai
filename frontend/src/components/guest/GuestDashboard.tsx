@@ -28,7 +28,6 @@ import type { GuestInquiryRecord } from '../../types/hotel.ts';
 import {
   User as UserIcon,
   Mail,
-  Phone,
   ShieldCheck,
   ShieldAlert,
   LogOut,

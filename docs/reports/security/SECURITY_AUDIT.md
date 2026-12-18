@@ -66,3 +66,10 @@ Executed without modifying application source, credentials, live databases, vect
 - **Proposed Targeted Corrections (Not Implemented During Part 5 Code Freeze):**
   1. In `TheGrandoraRetriever._extract_subqueries()` (`backend/app/rag/retriever.py`), inject leading `entity_hints[:2]` whenever a clause contains **zero non-generic entity nouns** (`not (toks & set(entity_hints))`) rather than restricting anchoring to `len(toks) == 1`, and consider extracting entity nouns rather than copying irrelevant prior predicate terms (`rate`, `night`) in `RAGPipeline.build_retrieval_query()`.
   2. On a planned knowledge-base ingestion update (`document_loader.py` / `vector_store.py`), format PDF table rows into self-contained `"Room category: Deluxe Room | Size: 28 sq. m. | Max adults: 2 | Max children: 1 | Max guests: 3 ..."` records so split table chunks preserve headers and entity labels.
+
+---
+
+## 4. Mandatory Verified Inquiry Auth & Final Security Check (`2026-12-18`)
+
+- **Anonymous Inquiry Closure (`POST /api/inquiries`):** Updated `backend/app/api/inquiries.py` from `get_optional_user` to mandatory `get_current_user` (HTTP `401` on missing/invalid/expired JWT) + server-side `resolve_verified_email_status` (HTTP `403` on unverified email). New inquiries bind directly to `current_user.id` with `claimToken: None` and scoped per-user duplicate checks; Express gateway (`frontend/server.ts`) skips body pre-validation when `Authorization` is omitted so unauthenticated API calls always return `401` from FastAPI. Legacy `/api/inquiries/claim` remains strictly verified-email + SHA-256 single-use token gated for historical walk-in records.
+- **Supply Chain & Live Enforcement (`2026-12-18`):** `python -m pip_audit -r backend/requirements.txt` (`No known vulnerabilities found`), `npm --prefix frontend audit` (`found 0 vulnerabilities`), live `POST /api/inquiries` without token returned `HTTP 401` on both `:3000` and `:8000`, `0` `.env`/`DB`/backup files tracked in `git ls-files`. Pending optional cleanup: remove or rotate unused `GROK_API_KEY` before production launch.

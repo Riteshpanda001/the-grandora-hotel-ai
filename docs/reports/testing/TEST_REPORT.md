@@ -39,3 +39,12 @@
 | **Live Supabase Project (`jdhgylaxvtgycftitoxn.supabase.co`)** | `JWKS`, `/auth/v1/settings`, `/auth/v1/admin/users` (`manage_admin.py list`) all returned Cloudflare **`HTTP 526 Invalid SSL certificate`** on 2026-12-16 | **FAIL (External Infra / MANUAL ACTION REQUIRED)** |
 | **Live Gemini API (`gemini-flash-latest`)** | Returned transient **`503 UNAVAILABLE`** (`model currently experiencing high demand`) on 2026-12-16 single probe (note: `gemini-flash-latest` previously succeeded in Step 7A/7B) | **PARTIAL (Transient Upstream Capacity)** |
 | **Live Hosted Browser E2E & Multi-Viewport (`320px–1920px`)** | Skipped automatically (`DevToolsActivePort` missing + `0` hosted Supabase users pending approval & origin SSL fix) | **NOT TESTED (MANUAL ACTION REQUIRED)** |
+
+---
+
+## 4. Final Consolidated Verification Refresh (`2026-12-18`)
+
+- **Backend:** `python -m pip check` (`No broken requirements found`), `python -m compileall -q backend/app backend/scripts` (`exit 0`), `python -m pytest backend/tests/ -q` (`128 passed` in `32.81s`), `test_rag_evaluation_dataset_retrieval_accuracy_followups_and_guardrails` (`97` cases in [rag_eval_dataset.json](../../../backend/tests/rag_eval_dataset.json) passed in `5.48s`), `python -m pip_audit -r backend/requirements.txt` (`No known vulnerabilities found`).
+- **Frontend:** `npx --prefix frontend tsc -p frontend/tsconfig.json --noEmit --noUnusedLocals` (`0` errors, unused imports cleaned), `npm --prefix frontend test -- --maxWorkers=1` (`14` test files including [MandatoryInquiryAuth.test.tsx](../../../frontend/src/test/MandatoryInquiryAuth.test.tsx) and Render `BACKEND_HOSTPORT` in [Gateway.test.ts](../../../frontend/src/test/Gateway.test.ts)), `npm --prefix frontend run build` (`vite build && tsc -p tsconfig.server.json`), `npm --prefix frontend audit` (`found 0 vulnerabilities`).
+- **Live Local Stack & SQLite (`:8000` / `:3000`):** `/api/ready` (`200`, `schema_version=7`, `indexed_chunks=45`), `/api/health` (`200`), anonymous `POST /api/inquiries` -> `401` on both `:3000` and `:8000`, `8/8` SPA routes -> `200`, SQLite `integrity_check = ok` (`0` FK violations, `3` inquiries, `6` dispatches, `24` audits, `0` feedback).
+- **Blocked Locally:** Docker (`docker: not installed`) and live Chrome DevTools MCP (`DevToolsActivePort` `ENOENT`).

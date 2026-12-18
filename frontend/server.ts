@@ -1,12 +1,10 @@
 import 'dotenv/config';
+import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HOTEL_KNOWLEDGE_BASE } from './server/knowledgeBase.ts';
 import type { InquirySubmission } from './src/types/hotel.ts';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 export interface GatewayOptions {
   fastapiUrl?: string;
@@ -55,6 +53,12 @@ const API_ROUTE_METHODS: Array<{ pattern: RegExp; methods: string[] }> = [
   { pattern: /^\/api\/inquiries\/[^/]+\/?$/, methods: ['GET', 'PATCH', 'DELETE'] },
 ];
 
+function resolveUpstreamBaseUrl(rawUrl: string, defaultScheme: 'http' | 'https' = 'http'): string {
+  const cleaned = rawUrl.trim().replace(/\/+$/, '');
+  if (!cleaned) return 'http://127.0.0.1:8000';
+  return /^https?:\/\//i.test(cleaned) ? cleaned : `${defaultScheme}://${cleaned}`;
+}
+
 function resolveGatewayConfig(options: GatewayOptions = {}): ResolvedGatewayConfig {
   const defaultTimeout = Number(process.env.REQUEST_TIMEOUT_MS) || 30000;
   const envOrigins = (process.env.CORS_ORIGINS || '')
@@ -62,13 +66,18 @@ function resolveGatewayConfig(options: GatewayOptions = {}): ResolvedGatewayConf
     .map((o) => o.trim())
     .filter(Boolean);
 
+  const explicitOrEnvBackend =
+    options.fastapiUrl || process.env.FASTAPI_URL || process.env.BACKEND_URL || '';
+  const fastapiUrl = explicitOrEnvBackend.trim()
+    ? resolveUpstreamBaseUrl(explicitOrEnvBackend, 'http')
+    : process.env.BACKEND_HOSTPORT?.trim()
+      ? resolveUpstreamBaseUrl(process.env.BACKEND_HOSTPORT, 'http')
+      : process.env.BACKEND_HOST?.trim()
+        ? resolveUpstreamBaseUrl(process.env.BACKEND_HOST, 'https')
+        : 'http://127.0.0.1:8000';
+
   return {
-    fastapiUrl: (
-      options.fastapiUrl ||
-      process.env.FASTAPI_URL ||
-      process.env.BACKEND_URL ||
-      'http://127.0.0.1:8000'
-    ).replace(/\/+$/, ''),
+    fastapiUrl,
     internalApiKey: (
       options.internalApiKey ??
       process.env.INTERNAL_API_KEY ??
@@ -88,7 +97,7 @@ function resolveGatewayConfig(options: GatewayOptions = {}): ResolvedGatewayConf
     allowedOrigins: options.allowedOrigins ?? envOrigins,
     isProduction:
       options.isProduction ??
-      (process.env.NODE_ENV === 'production' || __filename.endsWith('.js')),
+      (process.env.NODE_ENV === 'production' || import.meta.url.endsWith('.js')),
     distDir: options.distDir ?? path.resolve(process.cwd(), 'dist'),
     enableFrontend: options.enableFrontend ?? true,
   };
@@ -960,7 +969,7 @@ async function startServer() {
 }
 
 const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
-const currentModulePath = path.resolve(__filename);
+const currentModulePath = path.resolve(fileURLToPath(import.meta.url));
 if (invokedPath && invokedPath === currentModulePath) {
   startServer().catch((err) => {
     console.error('Failed to start server:', err);

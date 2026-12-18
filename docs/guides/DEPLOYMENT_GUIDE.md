@@ -95,5 +95,16 @@ Place an HTTPS reverse proxy (Caddy, Nginx, Cloudflare Tunnel, or Cloud Load Bal
 - **`GEMINI_API_KEY`, `SUPABASE_SECRET_KEY`, `SMTP_PASSWORD`:** Isolate host-specific credentials in the server `.env` / secret store (legacy Gmail App Password from `05f74ff` was previously revoked).
 
 ### Portfolio / Staging vs. Public Hotel Production Readiness
-- **Portfolio / Private Staging (`READY`):** Verified clean source repo (`0` tracked `.env`/DB), `208/208` automated tests (`128` pytest + `80` Vitest), `97/97` RAG eval, `53/53` responsive Playwright checks, live Guest Stage A & self-signup/verification.
+- **Portfolio / Private Staging (`READY`):** Verified clean source repo (`0` tracked `.env`/DB), `212/212` automated tests (`128` pytest + `84` Vitest across `14` files), `97/97` RAG eval, `0` CVEs (`pip-audit` + `npm audit`), live Guest Stage A & self-signup/verification, mandatory verified-email inquiry enforcement (`401`/`403` + draft preservation), and [render.yaml](../../render.yaml) Render free-tier blueprint (`$PORT` dynamic binding + `BACKEND_HOST`/`BACKEND_HOSTPORT` URL normalization).
 - **Public Hotel Production (`NO-GO` Until Cutover):** Requires Docker host verification (`BLOCKED` locally), live HTTPS proxy + fresh prod secrets/Supabase URLs, written hotel management approval (`DRAFT` removal), off-host backup cron, and final UAT cleanup.
+
+---
+
+## 5. Render Free-Tier Portfolio Deployment Notes ([render.yaml](../../render.yaml))
+
+1. **Services & Memory Compatibility:** Uses two free-tier web services (`grandora-backend` Python `uvicorn` binding `--port $PORT`, `healthCheckPath: /api/ready`; `grandora-frontend` Node Express gateway binding `PORT`, `healthCheckPath: /api/health`). `FastLocalEmbedding` (`384`D pure Python) + `grandora-backend` fits comfortably within Render free-tier `512 MB` RAM without `requirements-ml.txt`.
+2. **Automatic Vector Index Initialization:** On empty startup (`vector_store.count() == 0`), `backend/app/main.py` automatically ingests `backend/knowledge_base/documents/The_Grandora_Hotel_Knowledge_Base.pdf` (`45` chunks).
+3. **Free-Tier Limitations (Portfolio/Demo Only):**
+   - **Ephemeral Filesystem:** Render free web services do not retain SQLite `grandora.db` across redeploys or restarts — use isolated demo accounts and temporary demo data only (never production guest bookings).
+   - **Cold Sleep Latency:** Free services spin down after `15` minutes of inactivity (`~30–60s` cold start).
+   - **SMTP & Redirect Setup:** Leave `SMTP_*` unset for safe demo mode (or configure a dedicated demo mailbox); add `https://<frontend>.onrender.com/auth/callback`, `/auth/confirm`, and `/reset-password` to Supabase Auth redirect allowlists and set `CORS_ORIGINS`, `API_KEY`/`INTERNAL_API_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, and `GEMINI_API_KEY` cleanly in the Render Dashboard.

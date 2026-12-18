@@ -10,8 +10,6 @@ from app.models.chat_models import ChatRequest, ChatResponse, ChatMessage, Messa
 from app.rag.rag_pipeline import RAGPipeline
 from app.db.chat_repo import (
     ChatRepository,
-    ChatSessionDeletedError,
-    ChatSessionExpiredError,
     get_chat_repository,
 )
 from app.services.llm_service import LLMStreamInterruptedError

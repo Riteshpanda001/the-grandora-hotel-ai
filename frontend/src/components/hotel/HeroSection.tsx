@@ -11,7 +11,7 @@ export function HeroSection({ onExploreRooms }: HeroSectionProps) {
   return (
     <section
       id="home"
-      className="relative md:min-h-[85vh] pt-24 pb-10 sm:pt-24 sm:pb-12 flex items-center overflow-hidden bg-[#1F3A5F]"
+      className="relative min-h-dvh pt-24 pb-10 sm:pt-28 sm:pb-12 flex items-start overflow-hidden bg-[#1F3A5F]"
     >
       {/* Background photograph */}
       <ResilientImage

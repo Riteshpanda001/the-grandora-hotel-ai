@@ -114,11 +114,11 @@ export function DiningSection({ venues, onOpenAi }: DiningSectionProps) {
 
         {/* Secondary Venues */}
         {secondaryVenues.length > 0 && (
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="mt-8 bg-white border border-[#C9D1DC] rounded-lg overflow-hidden grid grid-cols-1 md:grid-cols-2 items-stretch shadow-xs">
             {secondaryVenues.map((venue) => (
               <div
                 key={venue.id}
-                className="bg-white border border-[#C9D1DC] rounded-lg p-6 sm:p-8 flex flex-col justify-between"
+                className="p-6 sm:p-8 flex flex-col justify-between"
               >
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-[#8A6A35]">
@@ -160,6 +160,15 @@ export function DiningSection({ venues, onOpenAi }: DiningSectionProps) {
                 </p>
               </div>
             ))}
+
+            <div className="relative h-64 sm:h-80 md:h-auto overflow-hidden">
+              <ResilientImage
+                src="/assets/images/hotel-reception.webp"
+                alt="The Grandora Hotel 24-hour reception desk"
+                fallbackTitle="24-Hour Front Desk & Reception"
+                className="w-full h-full md:absolute md:inset-0 object-cover object-center"
+              />
+            </div>
           </div>
         )}
       </div>

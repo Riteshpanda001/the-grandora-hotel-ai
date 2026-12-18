@@ -1,9 +1,9 @@
 # Step 6C — Manual UAT Preparation & Execution Report
 
 **Project:** The Grandora Hotel  
-**Phase:** Step 6C — Part 1, Task 1E (Accelerated Guest Authentication Completion)  
+**Phase:** Step 6C — Accelerated Part 1, Part 2 & Part 3 Completion  
 **Baseline Reference:** [FINAL_MANUAL_UAT_CHECKLIST.md](./FINAL_MANUAL_UAT_CHECKLIST.md) | [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md)  
-**Verification State:** **Stage A (`UAT-G3`, `G4`, `G8`) Complete + `UAT-G5` (Step 1C) / `UAT-G1`, `G2`, `G6` Partial Live + `32/32` Targeted Auth Vitest Suites Passing.** Consolidated short manual checklist prepared for remaining live `<UAT_GUEST_ACCOUNT_1>` password & email-change verification (`4` Supabase accounts preserved). Zero source edits, account changes, DB writes, emails, or Git actions executed.
+**Verification State:** **Stage A (`UAT-G3`, `G4`, `G8`), Task 1C UX Fix, Task 1D-A Core Registration/Verification (`<UAT_GUEST_ACCOUNT_1>`), and Part 2/3 Accelerated Read-Only Admin, RBAC (`9/9` HTTP `403`), RAG (`97/97` eval), Targeted Suites (`38/38` pytest + `50/50` targeted Vitest across Tasks 1E & 2/3) Complete.** Live mutating checks (`UAT-G6` wrong-current-password, `UAT-G7` email change, `UAT-A5` redesigned Step 4B emails, `UAT-R4` live feedback, `UAT-R6` NVDA/VoiceOver) and production blockers remain honestly classified. Zero accounts altered, zero emails sent, DB/chunks intact.
 
 ---
 
@@ -415,3 +415,51 @@ Use **only** the dedicated UAT guest `<UAT_GUEST_ACCOUNT_1>` (`rit***@gmail.com`
 - **Supabase Accounts (`4` preserved):** `1` original admin (`the***@gmail.com`), `2` original guests (`rit***@gmail.com`, `git***@gmail.com`), `1` confirmed `<UAT_GUEST_ACCOUNT_1>` (`email_confirmed_at: 2026-12-18T08:27:56.347624Z`).
 - **SQLite Operational Baseline:** `PRAGMA integrity_check = ok`, `PRAGMA foreign_key_check = 0`, `schema_version = 7`, `inquiries = 2`, `notification_dispatches = 4`, `audit_logs = 23`, `feedback = 0`, `active_sessions = 4`, `tombstones = 7`.
 - **Services & Vector Store:** FastAPI `/api/ready` **`200 OK`** (`indexed_chunks: 45`), Express `/api/health` **`200 OK`** (`fastapi_backend.status: "healthy"`), [store_info.json](../../../backend/vector_store/store_info.json) (`45` chunks, `384` dimensions).
+
+---
+
+## 13. Accelerated Part 2 & Part 3 — Admin Dashboard, RAG & Final UAT Consolidation (`2026-12-18`)
+
+### 13.1 Admin Dashboard Modules, RBAC & Protected API Enforcement (`UAT-A1`–`UAT-A5`)
+
+Read-only verification against FastAPI (`TestClient` over live operational `grandora.db` with zero SQLite writes) plus targeted automated suites (`test_admin_dashboard_step6a.py`, `test_feedback_analytics_step6b.py`, `test_knowledge_step6c.py`, `test_audit_health_step6d.py`, `test_auth_rbac.py`: **`38/38` pytest passed** including RAG suites; targeted Vitest Admin + AI Drawer suites: **`6/6` files, `18/18` tests passed**) established:
+
+- **Guest/Admin RBAC & Unauthenticated Isolation:**
+  - Unauthenticated Express gateway (`:3000`): **`10/10`** protected endpoints returned **`HTTP 401`** (verified Task 1B); direct `:8000` without `X-API-Key` rejected with **`HTTP 401`**.
+  - Authenticated ordinary **guest** role (`role="guest"`): **`9/9`** Admin APIs returned **`HTTP 403`** (`GET /api/inquiries`, `/api/inquiries/stats`, `/api/inquiries/analytics`, `/api/feedback`, `/api/feedback/summary`, `/api/health/knowledge`, `/api/audit/logs`, `/api/audit/logs/export`, `POST /api/health/knowledge/test-retrieval`).
+- **All 6 Admin Read-Only Modules Verified (`HTTP 200`, Real Operational Counts):**
+  - **Inquiries & Stats (`UAT-A2`):** `GET /api/inquiries` (`X-Total-Count: 2`, `2` records), `GET /api/inquiries/stats` (`total: 2, pending: 0, confirmed: 0, contacted: 2, archived: 0`).
+  - **Analytics (`UAT-A3`):** `GET /api/inquiries/analytics` (`200`, returning `dailyTrends`, `dateRange`, `inquiryTypeDistribution`, `roomDistribution`, `statusDistribution`, `totalInquiries`).
+  - **AI Feedback (`UAT-A3`):** `GET /api/feedback` (`0` items), `GET /api/feedback/summary` (`total: 0, averageRating: 0.0, satisfactionPercentage: 0.0`).
+  - **Knowledge Base & Read-Only Retrieval (`UAT-A3`):** `GET /api/health/knowledge` (`200 OK`); `POST /api/health/knowledge/test-retrieval` returned `3` chunks each for English (`"Luxury Suite rate"`), Hindi Devanagari (`"डीलक्स रूम किराया"`), and Odia (`"ଡିଲକ୍ସ ରୁମ ଭଡ଼ା"`).
+  - **Audit Logs & Sanitized CSV Export (`UAT-A3`):** `GET /api/audit/logs` (`200 OK`, `total: 23`), `GET /api/audit/logs/export` (`200 OK`, `text/csv; charset=utf-8`).
+  - **System Health (`UAT-A3`):** Live `/api/ready` (`200 OK`, `schema_version: 7`, `indexed_chunks: 45`) and Express `/api/health` (`200 OK`).
+- **Evidence Distinction (`UAT-A1`–`A5`):**
+  - `UAT-A1`, `UAT-A2`, `UAT-A3`: Reused prior owner-verified `/admin/login` (`app_metadata.role: admin`) & all `6` dashboard tabs post-HTTP-502 fix + today's read-only backend/RBAC + Vitest verification (**`PARTIAL PASS / POST-STEP 6B BROWSER RE-CHECK OPT.`**).
+  - `UAT-A4` *(KB Reindex)*: Verified via automated `test_knowledge_step6c` & `AdminKnowledgeStep6C` (`409` lock + audit logging); not executed mutating on live vector store during Step 6C (**`PASS (Automated Only) / STAGING WINDOW ONLY`**).
+  - `UAT-A5` *(Inquiry -> Claim -> Status + 3 Step 4B HTML Emails)*: Step 2D owner verified pre-Step 4B live email pipeline; redesigned Step 4B HTML inbox rendering remains **`PENDING UAT`** (controlled staging/owner email trigger required).
+
+### 13.2 Multilingual RAG, History, Security & Accessibility Summary (`UAT-R1`–`UAT-R6`)
+
+- **Deterministic Multilingual RAG Benchmark (`rag_eval_dataset.json`):** **`97/97` passed in `1.01s`** (`0` failures, `45` vector chunks), verifying English, Hindi Devanagari, Romanized Hindi, Odia script, Romanized Odia, mixed queries, Deluxe occupancy follow-ups (`p3_c4`), topic switches, unknown info blocking, and prompt-injection/secret-extraction blocks.
+- **Targeted Tests & Reused Live / UI / Accessibility Evidence:**
+  - Backend RAG suites (`test_rag_pipeline.py`, `test_rag_assistant_step3.py`) included in today's **`38/38`** passing pytest run; Frontend `AiAssistantDrawer.test.tsx` (`5/5`) included in today's **`18/18`** passing Vitest run.
+  - Reused Step 6B Task 3B (`41/41` live HTTP/SSE checks), Task 4C live uncached Hindi (`3514.5ms`) & Odia (`2030.7ms`) Deluxe Room occupancy follow-ups, Task 3C (`20/20` live security probes), and Task 3A Playwright (`53/53` responsive checks across `320px–1920px`, focus traps, `Escape` key restore, `0` console/overflow errors).
+  - Honest status distinction: `UAT-R1`–`R3` (**`PASS (Live Backend/SSE + 97-Eval + Automated UI); Browser Drawer Spot Check Opt.`**), `UAT-R4` (**`PASS (Automated Only) / LIVE FEEDBACK PENDING`**, `0` live feedback rows), `UAT-R5` (**`PASS (Automated 53/53) / DEVICE CHECK OPT.`**), `UAT-R6` (**`PARTIAL PASS (Task 3A Keyboard/Focus Traps Verified; NVDA/VoiceOver PENDING)`**).
+
+### 13.3 Preserved Operational Baseline (Post-Check Verified)
+
+- **Supabase (`4` accounts preserved):** `1` confirmed admin (`the***@gmail.com`), `2` original confirmed guests (`rit***@gmail.com`, `git***@gmail.com`), `1` confirmed `<UAT_GUEST_ACCOUNT_1>` (`rit***@gmail.com`).
+- **SQLite Operational Counts Unchanged:** `PRAGMA integrity_check = ok`, `PRAGMA foreign_key_check = 0`, `schema_version = 7`, `inquiries = 2`, `notification_dispatches = 4`, `audit_logs = 23`, `feedback = 0`, `active_sessions = 4`, `tombstones = 7`.
+- **Services & Vector Store:** FastAPI `/api/ready` (`200 OK`), Express `/api/health` (`200 OK`), [store_info.json](../../../backend/vector_store/store_info.json) (`45` chunks, `FastLocalEmbedding`, `384` dimensions).
+
+### 13.4 Consolidated Remaining Live UAT & Production Blockers
+
+- **Remaining Optional / Essential Live Manual UAT Before Final Cleanup:**
+  1. **Guest Account Writes (`<UAT_GUEST_ACCOUNT_1>` only):** `UAT-G6` wrong-current-password rejection + fresh login; `UAT-G7` live dual-email change confirmation (`/auth/confirm`); optional `UAT-G1`/`G2` untested sub-cases (`unverified login block`, `duplicate email live`, `Resend` button) & optional `UAT-G5` reset re-check. Clean up `<UAT_GUEST_ACCOUNT_1>` afterward once approved.
+  2. **Controlled Staging / Live Checks:** `UAT-A5` live inbox check of redesigned Step 4B HTML templates + `UAT-R4` single live feedback vote (using backup/cleanup plan), plus `UAT-R6` assistive screen-reader pass (`NVDA`/`VoiceOver`) and optional `UAT-A1`–`A3` post-Step-6B visual spot check.
+- **Consolidated Production Release Blockers (Unchanged from Step 6B Task 5C):**
+  1. **Docker Engine / Compose Testing (`BLOCKED` locally):** Docker CLI/Engine unavailable on this Windows host; must validate container build, networking isolation, and restart persistence on a Docker-enabled host/CI runner.
+  2. **Live HTTPS Reverse Proxy & Production `.env` Cutover (`CRITICAL / PENDING`):** TLS termination (`TRUST_PROXY=true`, `proxy_buffering off;` on SSE, `DEBUG=false`, HTTPS `CORS_ORIGINS`, `Secure` cookies, production Supabase redirect allowlists).
+  3. **Hotel Management Written Sign-Off & Legal Draft Removal (`CRITICAL / PENDING`):** [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md) (`GST %`, Wi-Fi wording, `DRAFT` legal banners).
+  4. **Free-Plan Auth Limitation & Key Rotation (`MEDIUM`):** Supabase leaked-password protection disabled on Free plan; unused/failing optional `GROK_API_KEY` should be removed or rotated prior to cutover; optional historical `git-filter-repo` privacy decision & scheduled off-host DB backup cron remain open.

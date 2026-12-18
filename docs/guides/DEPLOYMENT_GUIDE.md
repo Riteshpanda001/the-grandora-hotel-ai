@@ -25,19 +25,49 @@
 
 ---
 
-## 2. Docker Compose Deployment (Private Backend Network)
+## 2. Recommended Deployment Architecture & Docker Compose
 
-`docker-compose.yml` exposes only the Express Gateway (`:3000`) publicly while keeping FastAPI (`backend`) internal (`expose: ["8000"]`) with persistent named volumes `grandora_data` and `grandora_vector_store`.
+### Fastest Safe Option: Single-Host Stateful Docker VPS + Automatic TLS Reverse Proxy
 
-```bash
-# Build & start passing frontend/.env so Vite bakes client-safe VITE_SUPABASE_* values at build time
-docker compose --env-file ./frontend/.env up -d --build
+Because The Grandora Hotel uses single-file SQLite WAL persistence (`grandora.db` with `DatabaseManager._write_lock`), an on-disk vector store (`backend/vector_store/`), and per-process rate limiters, the **fastest and safest production architecture** is **one stateful Linux VPS/VM (Docker Engine + Compose v2) fronted by Caddy (automatic Let's Encrypt HTTPS) or Nginx + Certbot**:
+- Avoids multi-replica SQLite write lock contention without rewriting persistence.
+- Keeps FastAPI internal (`expose: ["8000"]`) while exposing Express on `127.0.0.1:3000` behind TLS.
+- Preserves SQLite and the `45`-chunk vector store across container rebuilds on named volumes `grandora_data` and `grandora_vector_store`.
 
-# Monitor service readiness
-curl -fsS http://127.0.0.1:3000/api/ready
+*(Multi-replica horizontal scaling later requires migrating SQLite + in-memory rate limits to PostgreSQL and Redis.)*
+
+```caddyfile
+# Example /etc/caddy/Caddyfile (automatic HTTPS + zero-buffer SSE streaming)
+thegrandorahotel.com, www.thegrandorahotel.com {
+    reverse_proxy 127.0.0.1:3000 {
+        flush_interval -1
+    }
+}
 ```
 
-Place an HTTPS reverse proxy (Nginx, Caddy, Cloudflare Tunnel, or Cloud Load Balancer) in front of port `3000` with TLS certificates, forwarding standard `X-Forwarded-For` / `X-Forwarded-Proto` headers and SSE buffering disabled (`proxy_buffering off;` on `/api/chat/stream`).
+### Exact Container Build, Verification & Off-Host Backup Commands
+
+`docker-compose.yml` exposes only the Express Gateway (`:3000`) while keeping FastAPI (`backend`) internal (`expose: ["8000"]`) with persistent named volumes `grandora_data` and `grandora_vector_store`.
+
+```bash
+# 1. Validate compose config without exposing secrets
+docker compose --env-file ./frontend/.env config --quiet
+
+# 2. Build & start passing frontend/.env so Vite bakes client-safe VITE_SUPABASE_* values at build time
+docker compose --env-file ./frontend/.env up -d --build
+
+# 3. Inspect container state and readiness through Express
+docker compose ps
+curl -fsS http://127.0.0.1:3000/api/health
+curl -fsS http://127.0.0.1:3000/api/ready
+
+# 4. Daily SQLite backup & host volume snapshot (schedule off-host transfer via cron)
+docker compose exec -T backend python scripts/migrate_inquiries.py db-backup
+docker run --rm -v grandora_data:/data:ro -v /var/backups/grandora:/backup alpine \
+  tar -czf /backup/grandora-data-$(date +%F).tar.gz -C /data .
+```
+
+Place an HTTPS reverse proxy (Caddy, Nginx, Cloudflare Tunnel, or Cloud Load Balancer) in front of port `3000` with TLS certificates, forwarding standard `X-Forwarded-For` / `X-Forwarded-Proto` headers and SSE buffering disabled (`flush_interval -1` in Caddy or `proxy_buffering off;` on `/api/chat/stream` in Nginx).
 
 ---
 
@@ -47,3 +77,20 @@ Place an HTTPS reverse proxy (Nginx, Caddy, Cloudflare Tunnel, or Cloud Load Bal
 2. `GET https://your-domain/api/does-not-exist` -> `404` JSON.
 3. Confirm FastAPI port `8000` is **not** reachable directly from the public internet.
 4. Test guest registration, email confirmation, inquiry submission + claiming, and admin `/admin` sign-in.
+
+---
+
+## 4. Short Owner Cutover Checklist & Blockers vs. Optional Improvements
+
+### Essential Cutover Sequence (In Order)
+1. Approve and push the final documentation commit to `origin/main` ([FINAL_GITHUB_RELEASE_MANIFEST.md](../reports/development/FINAL_GITHUB_RELEASE_MANIFEST.md)).
+2. Obtain written sign-off on [HOTEL_MANAGEMENT_APPROVAL.md](../management/HOTEL_MANAGEMENT_APPROVAL.md), remove `DRAFT` legal banners, and rebuild the vector index only if published rates/GST change.
+3. On the target Linux host, configure production `.env` values (`ENVIRONMENT=production`, `DEBUG=false`, `REQUIRE_API_KEY=true`, fresh `SECRET_KEY`/`API_KEY`, HTTPS `CORS_ORIGINS`, `TRUST_PROXY=true`) and add the production HTTPS domain (`/auth/callback`, `/auth/confirm`, `/reset-password`) to Supabase Auth URLs.
+4. Run `docker compose --env-file ./frontend/.env up -d --build`, enable Caddy/Nginx TLS in front of `:3000`, verify `/api/ready`, and schedule daily off-host backups of `grandora_data` and `grandora_vector_store`.
+5. Complete remaining live UAT checks (`UAT-G6` wrong-current-password, `UAT-G7` email change, `UAT-A5` redesigned Step 4B email check), then remove `<UAT_GUEST_ACCOUNT_1>` so only operational accounts remain.
+
+### Optional Post-Launch Improvements (Non-Blocking)
+- Rotate or remove unused optional `GROK_API_KEY`.
+- Upgrade Supabase plan if HIBP leaked-password protection is required server-side.
+- Execute optional assistive screen-reader pass (`NVDA`/`VoiceOver`, `UAT-R6`).
+- Decide whether to run isolated `git-filter-repo` history sanitization on pre-`55ef8af` non-secret docs diffs.

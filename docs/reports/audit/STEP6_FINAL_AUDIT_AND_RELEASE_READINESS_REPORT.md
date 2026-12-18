@@ -207,3 +207,28 @@ Recalculated post-Task 4C using the `13`-category / `158`-point weighted Step 6A
 | **12. Documentation** | `3%` | `11.5 / 12` (**`95.83%`**, `2.88`) | `11.5 / 12` (**`95.83%`**, `2.88`) | All docs & Step 6B reports synchronized (`268/268` valid internal links); **`-0.5`**: `HOTEL_MANAGEMENT_APPROVAL.md` GM name privacy hit & `2` latest reports awaiting final Git commit. |
 | **13. Production deployment readiness** | `7%` | `9.0 / 14` (**`64.29%`**, `4.50`) | `9.0 / 14` (**`64.29%`**, `4.50`) | Docker/CI configs inspected + Task 4B local prod parity passed; **`-5.0` total deductions**: `-1.0` Docker Engine build/run **blocked** locally, `-0.5` live HTTPS TLS proxy pending, `-0.5` local `.env` values still dev, `-1.0` Supabase production domain redirects pending, `-1.0` automated backup cron absent, `-0.5` management sign-off `DRAFT`, `-0.5` partial live UAT / pending `2` latest report commits. |
 | **Total (`13` Categories)** | **`100%`** | **`148.0 / 158`** (**Weighted `94.20%`**) | **`140.0 / 158`** (**Weighted `88.80%`**) | Clear separation of implemented (`94.20%`), verified (`88.80%`), mocked/partial (`Guest`/`Admin` browser auth & Step 4B email templates), blocked (`Docker` container runtime), and pending (`HTTPS proxy`, `cron`, `UAT`, `Management Sign-Off`). |
+
+---
+
+## 12. Step 6C Part 4 Final Release Reconciliation (`2026-12-18`)
+
+Recalculated strictly under the `13`-category / `158`-point rubric after Step 6C Parts `1–3` (`HEAD @ d8b35c3`, `19` commits, `215` tracked files, `208/208` automated tests = `128` backend `pytest` + `80` frontend `Vitest`, `97/97` deterministic RAG evaluation cases, `53/53` responsive Playwright checks, `41/41` live HTTP/SSE checks, `20/20` live security HTTP probes, `0` CVEs, `45` chunks `384`D, `4` Supabase accounts preserved):
+
+### 12.1 Updated Official Weighted Scores (Zero Score Inflation)
+
+| Assessment Dimension | Task 5A Baseline | Step 6C Part 4 Recalculated | Exact Delta & Uninflated Evidence Basis |
+| :--- | :---: | :---: | :--- |
+| **Overall Project Completion (Weighted)** | `94.20%` (`148.0/158`) | **`94.20%`** (`148.0/158`) | Unchanged (`0.00`); feature implementation scope remained complete, while Task 1C-A corrected stale error UX (`80/80` Vitest). |
+| **Verified Functionality (Weighted)** | `88.80%` (`140.0/158`) | **`90.78%`** (`143.0/158`) | **`+1.98` pts** (`+2.5` raw pts in Category `4` Guest Auth `10.0 -> 12.5/15`; `+0.5` raw pts in Category `8` Email `6.5 -> 7.0/8`) earned strictly from live `UAT-G3`/`G4`/`G8` (`PASS`), live `UAT-G1`/`G2` self-signup + SMTP verification email + Verified Guest Dashboard (`PARTIAL PASS`), confirmed Supabase server password complexity policy, and live `9/9` Guest `HTTP 403` RBAC verification. **No credit awarded** for pending `UAT-G6` wrong-password live reject, `UAT-G7` live email swap, `UAT-A5` Step 4B HTML templates, live `UAT-R4` feedback, Docker runtime (`BLOCKED`), or NVDA screen reader. |
+| **Security Readiness** | `92.86%` (`13.0/14`) | **`92.86%`** (`13.0/14`) | Server password complexity (`min 8`, upper/lower/digit/symbol) confirmed, `10/10` unauth `401` + `9/9` guest `403` verified; retains `-0.5` for unverified live HTTPS/Docker runtime isolation and `-0.5` for Free-plan HIBP leaked-password disabled + unrotated optional `GROK_API_KEY` + historical repo diffs. |
+| **Production Deployment Readiness** | `64.29%` (`9.0/14`) | **`64.29%`** (`9.0/14`) | Retains `-5.0` deductions until Docker container build/run (`-1.0`), live HTTPS/TLS proxy (`-0.5`), production `.env` cutover (`-0.5`), Supabase HTTPS redirects (`-1.0`), off-host backup cron (`-1.0`), [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md) sign-off (`-0.5`), and final live UAT/doc sync (`-0.5`) complete. |
+
+### 12.2 Essential Release Blockers vs. Optional Improvements
+
+- **Essential Production Blockers (Must Complete Before Public Cutover):**
+  1. **Docker Build & Runtime Verification:** `docker` / `docker compose` unavailable locally; must validate [docker-compose.yml](../../../docker-compose.yml) build, private `:8000` network isolation, and persistent `grandora_data` / `grandora_vector_store` volume survival on a Docker host.
+  2. **HTTPS Reverse Proxy & Production `.env` Cutover:** Deploy Caddy or Nginx TLS in front of `:3000` (`TRUST_PROXY=true`, SSE `proxy_buffering off;`), set `ENVIRONMENT=production`, `DEBUG=false`, strong `SECRET_KEY`/`API_KEY`, explicit HTTPS `CORS_ORIGINS`, and register HTTPS `/auth/callback`, `/auth/confirm`, `/reset-password` URLs in Supabase Dashboard.
+  3. **Management Sign-Off & Legal Draft Removal:** Written approval on [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md) and removal of legal/pricing `DRAFT` & `PENDING CONFIRMATION` notices (re-indexing vector store if rates/GST change).
+  4. **Scheduled Off-Host SQLite & Vector Backups + Remaining Live UAT:** Configure automated host cron backups and complete remaining `<UAT_GUEST_ACCOUNT_1>` / Step 4B live checks + test-guest cleanup documented in [STEP6C_MANUAL_UAT_REPORT.md](../testing/STEP6C_MANUAL_UAT_REPORT.md).
+- **Optional Improvements (Non-Blocking for Core Launch):**
+  - Remove or rotate optional `GROK_API_KEY`; add native Bengali/Telugu search transliteration or `sentence-transformers`; run `NVDA`/`VoiceOver` AT walkthrough (`UAT-R6`); upgrade Supabase plan for HIBP leaked-password protection; optional historical `git-filter-repo` privacy rewrite.

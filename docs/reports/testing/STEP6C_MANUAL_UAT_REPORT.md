@@ -3,7 +3,7 @@
 **Project:** The Grandora Hotel  
 **Phase:** Step 6C — Accelerated Part 1, Part 2 & Part 3 Completion  
 **Baseline Reference:** [FINAL_MANUAL_UAT_CHECKLIST.md](./FINAL_MANUAL_UAT_CHECKLIST.md) | [HOTEL_MANAGEMENT_APPROVAL.md](../../management/HOTEL_MANAGEMENT_APPROVAL.md)  
-**Verification State:** **Stage A (`UAT-G3`, `G4`, `G8`), Task 1C UX Fix, Task 1D-A Core Registration/Verification (`<UAT_GUEST_ACCOUNT_1>`), and Part 2/3 Accelerated Read-Only Admin, RBAC (`9/9` HTTP `403`), RAG (`97/97` eval), Targeted Suites (`38/38` pytest + `50/50` targeted Vitest across Tasks 1E & 2/3) Complete.** Live mutating checks (`UAT-G6` wrong-current-password, `UAT-G7` email change, `UAT-A5` redesigned Step 4B emails, `UAT-R4` live feedback, `UAT-R6` NVDA/VoiceOver) and production blockers remain honestly classified. Zero accounts altered, zero emails sent, DB/chunks intact.
+**Verification State:** **Stage A (`UAT-G3`, `G4`, `G8`), Task 1C UX Fix, Task 1D-A Core Registration/Verification (`<UAT_GUEST_ACCOUNT_1>`), and Part 2/3 Accelerated Read-Only Admin, `TestClient` Guest RBAC (`9/9` HTTP `403`) + Live Unauth `10/10` (`401`), RAG (`97/97` eval), Targeted Suites (`38/38` pytest + `50/50` targeted Vitest across Tasks 1E & 2/3) Complete.** Live mutating checks (`UAT-G6` wrong-current-password, `UAT-G7` email change, `UAT-A5` redesigned Step 4B emails, `UAT-R4` live feedback, `UAT-R6` NVDA/VoiceOver) and production blockers remain honestly classified. Zero accounts altered, zero emails sent, DB/chunks intact.
 
 ---
 

@@ -80,17 +80,20 @@ Place an HTTPS reverse proxy (Caddy, Nginx, Cloudflare Tunnel, or Cloud Load Bal
 
 ---
 
-## 4. Short Owner Cutover Checklist & Blockers vs. Optional Improvements
+## 4. Shortest Single-Host Docker VPS Checklist, Credentials & Readiness Split
 
-### Essential Cutover Sequence (In Order)
-1. Approve and push the final documentation commit to `origin/main` ([FINAL_GITHUB_RELEASE_MANIFEST.md](../reports/development/FINAL_GITHUB_RELEASE_MANIFEST.md)).
-2. Obtain written sign-off on [HOTEL_MANAGEMENT_APPROVAL.md](../management/HOTEL_MANAGEMENT_APPROVAL.md), remove `DRAFT` legal banners, and rebuild the vector index only if published rates/GST change.
-3. On the target Linux host, configure production `.env` values (`ENVIRONMENT=production`, `DEBUG=false`, `REQUIRE_API_KEY=true`, fresh `SECRET_KEY`/`API_KEY`, HTTPS `CORS_ORIGINS`, `TRUST_PROXY=true`) and add the production HTTPS domain (`/auth/callback`, `/auth/confirm`, `/reset-password`) to Supabase Auth URLs.
-4. Run `docker compose --env-file ./frontend/.env up -d --build`, enable Caddy/Nginx TLS in front of `:3000`, verify `/api/ready`, and schedule daily off-host backups of `grandora_data` and `grandora_vector_store`.
-5. Complete remaining live UAT checks (`UAT-G6` wrong-current-password, `UAT-G7` email change, `UAT-A5` redesigned Step 4B email check), then remove `<UAT_GUEST_ACCOUNT_1>` so only operational accounts remain.
+### Shortest Deployment Checklist (Single-Host Docker VPS + HTTPS + Persistent Storage)
+1. Provision an Ubuntu Linux VPS with **Docker Engine**, **Docker Compose v2**, and **Caddy** (pointing DNS `A`/`AAAA` to server).
+2. Create fresh production `backend/.env` & `frontend/.env` (`ENVIRONMENT=production`, `DEBUG=false`, `REQUIRE_API_KEY=true`, fresh `SECRET_KEY`/`API_KEY`, explicit HTTPS `CORS_ORIGINS`, `TRUST_PROXY=true`) and remove or rotate `GROK_API_KEY`.
+3. Add the production HTTPS origin (`/auth/callback`, `/auth/confirm`, `/reset-password`) in Supabase Dashboard and confirm written approval on [HOTEL_MANAGEMENT_APPROVAL.md](../management/HOTEL_MANAGEMENT_APPROVAL.md).
+4. Run `docker compose --env-file ./frontend/.env up -d --build`, enable Caddy reverse proxy (`flush_interval -1`) to `127.0.0.1:3000`, verify `https://<domain>/api/ready`, and schedule daily host cron backups of `grandora_data` & `grandora_vector_store`.
+5. Complete remaining live UAT (`UAT-G6` wrong-current-password, `UAT-G7` email change, `UAT-A5` Step 4B templates) and delete `<UAT_GUEST_ACCOUNT_1>`.
 
-### Optional Post-Launch Improvements (Non-Blocking)
-- Rotate or remove unused optional `GROK_API_KEY`.
-- Upgrade Supabase plan if HIBP leaked-password protection is required server-side.
-- Execute optional assistive screen-reader pass (`NVDA`/`VoiceOver`, `UAT-R6`).
-- Decide whether to run isolated `git-filter-repo` history sanitization on pre-`55ef8af` non-secret docs diffs.
+### Pre-Deployment Credential Rotation & Removal Checklist
+- **`GROK_API_KEY` (Remove or Rotate):** Currently populated in local `backend/.env` and previously returned `HTTP 400`; remove if unused or rotate before cutover.
+- **`SECRET_KEY` & `API_KEY`/`INTERNAL_API_KEY`:** Already rotated from legacy defaults locally; always generate fresh host-unique random keys on the production server.
+- **`GEMINI_API_KEY`, `SUPABASE_SECRET_KEY`, `SMTP_PASSWORD`:** Isolate host-specific credentials in the server `.env` / secret store (legacy Gmail App Password from `05f74ff` was previously revoked).
+
+### Portfolio / Staging vs. Public Hotel Production Readiness
+- **Portfolio / Private Staging (`READY`):** Verified clean source repo (`0` tracked `.env`/DB), `208/208` automated tests (`128` pytest + `80` Vitest), `97/97` RAG eval, `53/53` responsive Playwright checks, live Guest Stage A & self-signup/verification.
+- **Public Hotel Production (`NO-GO` Until Cutover):** Requires Docker host verification (`BLOCKED` locally), live HTTPS proxy + fresh prod secrets/Supabase URLs, written hotel management approval (`DRAFT` removal), off-host backup cron, and final UAT cleanup.

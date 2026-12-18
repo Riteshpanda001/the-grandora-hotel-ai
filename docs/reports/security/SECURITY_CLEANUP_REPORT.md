@@ -52,7 +52,7 @@
 
 ## 3. Database Integrity & Verified Backup Results
 
-- **Integrity Finding & Non-Destructive Repair:** Initial inspection of `backend/data/grandora.db` detected **`2` foreign-key violations** on `chat_messages` rows (`id` `3` and `4`, session `guest_session_100` from `2026-12-07`), left orphaned prior to Phase 2 per-connection `PRAGMA foreign_keys=ON` enforcement. Because `_validate_backup_database()` rejects any backup containing FK violations, restoring from backups would have failed.
+- **Integrity Finding & Non-Destructive Repair:** Initial inspection of `backend/data/grandora.db` detected **`2` foreign-key violations** on `chat_messages` rows (`id` `3` and `4`, historical orphaned session `<HISTORICAL_TOMBSTONE_SESSION>` from `2026-12-07`), left orphaned prior to Phase 2 per-connection `PRAGMA foreign_keys=ON` enforcement. Because `_validate_backup_database()` rejects any backup containing FK violations, restoring from backups would have failed.
 - **Resolution (Schema v6):** Implemented `_migration_v6_repair_orphan_chat_sessions()` in [backend/app/db/database.py](../../../backend/app/db/database.py), creating a locked, tombstoned archived parent record (`deleted_at` set, locked `anon_token_hash`, future archive expiry) for orphaned `chat_messages` without deleting any conversation history.
 - **Live DB Verification After Migration:**
   - Schema Version: **`6`** (expected `6`)

@@ -26,19 +26,19 @@ Verified via read-only SQLite URI (`mode=ro`) inspection:
 
 | Category | Count | Details & Provenance |
 | :--- | :---: | :--- |
-| **Active Chat Sessions (`deleted_at IS NULL`)** | **`4`** | `grandora_741b2af7897248a6` (`2026-12-17T16:50:00Z` — preserved pre-Part 5 anonymous session); **`3` transient un-deleted anonymous test sessions from Part 5** reported transparently without altering live DB: `grandora_47afa9a8618743e7` (`18:37:23Z`, Task 3A initial drawer probe before SSE route mock) and `grandora_dcf2784396a84999` / `grandora_74c5444e59594cb3` (`18:44:17Z`–`18:44:20Z`, Task 3B Run 1 before `/api/chat/history/{id}` delete path correction). *(Zero authenticated guest/admin sessions altered.)* |
-| **Soft-Deleted Tombstones (`deleted_at IS NOT NULL`)** | **`7`** | `guest_session_100` (historical `2026-12-12` tombstone); `grandora_9617833477cd461a` & `grandora_27cc86bfc04448e4` (`2026-12-17T16:51–16:54Z` Step 5 tombstones); `grandora_acbfdc0f42fe4ae0`, `grandora_a916e88f40444698`, `grandora_62bb928a1c2746e9`, and `grandora_03bc3bf871eb4ee3` (`2026-12-17T18:46:12Z`–`18:46:54Z` Task 3B synthetic session cleanups via `DELETE /api/chat/history/{id}`). |
+| **Active Chat Sessions (`deleted_at IS NULL`)** | **`4`** | `<PRE_PART5_ANON_SESSION>` (`2026-12-17T16:50:00Z` — preserved pre-Part 5 anonymous session); **`3` transient un-deleted anonymous test sessions from Part 5** reported transparently without altering live DB: `<TRANSIENT_TASK3A_SESSION>` (`18:37:23Z`, Task 3A initial drawer probe before SSE route mock) and `<TRANSIENT_TASK3B_SESSION_1>` / `<TRANSIENT_TASK3B_SESSION_2>` (`18:44:17Z`–`18:44:20Z`, Task 3B Run 1 before `/api/chat/history/{id}` delete path correction). *(Zero authenticated guest/admin sessions altered.)* |
+| **Soft-Deleted Tombstones (`deleted_at IS NOT NULL`)** | **`7`** | `<HISTORICAL_TOMBSTONE_SESSION>` (historical `2026-12-12` tombstone); `<STEP5_TOMBSTONE_1>` & `<STEP5_TOMBSTONE_2>` (`2026-12-17T16:51–16:54Z` Step 5 tombstones); `<TASK3B_TOMBSTONE_1>`..`<TASK3B_TOMBSTONE_4>` (`2026-12-17T18:46:12Z`–`18:46:54Z` Task 3B synthetic session cleanups via `DELETE /api/chat/history/{id}`). |
 
 ---
 
 ## 2. Backup Inventory & Isolated Restoration Verification
 
 - **Backup Directory (`backend/data/backups/`) Preservation:**
-  - **Top-level entries (`7`):** `grandora.db.bak.1796917258`, `grandora.db.bak.1797066903`, `grandora.db.bak.1797066922`, `grandora.db.bak.1797066972`, `grandora.db.bak.1797398018`, `grandora.db.pre_restore.1797398209`, `pre_phase3`.
+  - **Top-level entries (`7`):** `5` timestamped `grandora.db.bak.<ts>` snapshots (`<BACKUP_SNAPSHOT_1>`–`<BACKUP_SNAPSHOT_5>`), `1` `grandora.db.pre_restore.<ts>` snapshot (`<PRE_RESTORE_SNAPSHOT>`), and `1` `pre_phase3` subdirectory.
   - **Recursive count:** **`11` files**, **`1` subdirectory** (`pre_phase3`).
 - **Isolated Temporary Restoration Test (`tempfile.TemporaryDirectory()`):**
-  - Initialized a temporary `DatabaseManager` against an isolated copy of `grandora.db`, created an atomic online backup (`grandora.db.bak.1797534266`), and executed `DatabaseManager.restore_from_backup()` from `backend/data/backups/grandora.db.bak.1797398018`.
-  - Verified restored temporary database: `PRAGMA integrity_check = ok`, `PRAGMA foreign_key_check = 0` violations, `schema_version = 7`, `inquiries = 1`, `notification_dispatches = 0`, `audit_logs = 19` *(matching historical backup snapshot `1797398018` prior to Step 2D)*. Live `backend/data/grandora.db` and `backend/data/backups/` remained untouched.
+  - Initialized a temporary `DatabaseManager` against an isolated copy of `grandora.db`, created an atomic online backup (`<ISO_TEMP_BACKUP>`), and executed `DatabaseManager.restore_from_backup()` from `backend/data/backups/<BACKUP_SNAPSHOT_5>`.
+  - Verified restored temporary database: `PRAGMA integrity_check = ok`, `PRAGMA foreign_key_check = 0` violations, `schema_version = 7`, `inquiries = 1`, `notification_dispatches = 0`, `audit_logs = 19` *(matching historical backup snapshot `<BACKUP_SNAPSHOT_5>` prior to Step 2D)*. Live `backend/data/grandora.db` and `backend/data/backups/` remained untouched.
 
 ---
 
@@ -72,7 +72,7 @@ Confirmed present in the active workspace:
 
 ### 5.1 Docker Engine & Compose Availability (`BLOCKED` on This Host)
 
-- **`docker` / `docker compose` CLI Check:** **`NOT INSTALLED`** (`docker` command not recognized; `C:\Program Files\Docker\Docker\resources\bin\docker.exe` absent).
+- **`docker` / `docker compose` CLI Check:** **`NOT INSTALLED`** (`docker` command not recognized; `<DEFAULT_WINDOWS_DOCKER_INSTALL_PATH>` absent).
 - **Important Honesty Statement:** Because Docker Engine and Docker Compose are unavailable on this Windows host, `docker compose config` CLI validation, container image builds (`backend/Dockerfile`, `frontend/Dockerfile`), Docker Compose bridge networking, and container-restart tests **could not be executed and are NOT claimed as passing**.
 
 ### 5.2 Static Docker & `.dockerignore` Configuration Audit (`PASS` by Inspection)
@@ -137,3 +137,16 @@ Recalculated strictly using the `13`-category / `158`-point Step 6A weighted rub
 | **Verified Functionality** | `79.96%` | `91.67%` | **`88.80%`** (`140.0 / 158` weighted) | `+8.84` pts vs Step 6A (`-2.87` pts vs Step 6 intermediate; credits `207/207` tests, `97/97` RAG eval, `53/53` Playwright checks, `41/41` live HTTP/SSE checks, live Hindi/Odia Deluxe capacity checks, and Task 4A/4B checks while excluding live credit for mocked Guest/Admin browser sessions, deferred manual UAT, live Step 4B inbox send, and blocked Docker builds) |
 | **Security Readiness** | `85.71%` | `96.43%` | **`92.86%`** (`13.0 / 14`) | `+7.15` pts vs Step 6A (`20/20` live HTTP probes, `49/49` security tests, `21/21` guardrails/chat tests, `0` CVEs across all `3` manifests; `-0.5` for unverified live HTTPS/Docker isolation and `-0.5` for unrotated optional `GROK_API_KEY` + historical repo/doc privacy caveats) |
 | **Production Readiness** | `42.86%` | `78.57%` | **`64.29%`** (`9.0 / 14`) | `+21.43` pts vs Step 6A implemented baseline (`local production-mode parity passed`, `0` CVEs, `7/7` SMTP verified, clean GitHub sync `47d13dd`); penalizes blocked Docker Engine build/run (`-1.0`), live HTTPS & Supabase domain redirects (`-1.5`), absent backup cron (`-1.0`), management sign-off (`-1.0`), and partial live UAT / prod `.env` cutover (`-0.5`) |
+
+---
+
+## 8. Step 6B Part 5 Task 5B Git & Documentation Reconciliation (`2026-12-18`)
+
+Executed strictly read-only on Git (`0` stages, commits, pushes, or rewrites):
+
+- **Repository & Commit Reconciliation:** Branch `main` matches `origin/main` at `a5474acd7601e4ffdafd6d960ebbdaca9fcf20c5` (`0` ahead, `0` behind, `17` reachable commits, `213` tracked files), reconciling all commits published after `c9619f9` (`288eb9d` manifest update, `7ca01d7` Task 2–3C reports, `47d13dd` Task 3D backend follow-up fix & `97`-case dataset, `a5474ac` Task 4C/5A report updates & `STEP6B_RELEASE_CLEANUP_REPORT.md` initial commit).
+- **Privacy, Secret & Link Audit:**
+  - Re-scanned all `213` tracked workspace files + `17` reachable commits (`part5_task5b_scan.py`) and sanitized residual literal session IDs, timestamped backup filenames, and Windows Docker path references in [STEP6B_RELEASE_CLEANUP_REPORT.md](./STEP6B_RELEASE_CLEANUP_REPORT.md), [STEP5_LIVE_INTEGRATION_E2E_REPORT.md](../testing/STEP5_LIVE_INTEGRATION_E2E_REPORT.md), and [SECURITY_CLEANUP_REPORT.md](../security/SECURITY_CLEANUP_REPORT.md).
+  - Current Markdown documentation contains `0` credentials, `0` Windows machine paths, `0` personal emails, `0` literal `GRD-` references, `0` literal chat session IDs, `0` backup timestamps, and `0` broken links; all `.env`, `grandora.db`, backups, vector store, `dist*`, `node_modules/`, and cache directories remain Git-ignored.
+- **Required vs. Optional Feature Scope:** `Grok` (`GROK_API_KEY`), `Bengali`/`Telugu` secondary response-output preferences, and heavy ML `sentence-transformers` / `torch` ([requirements-ml.txt](../../../backend/requirements-ml.txt)) are documented cleanly as **optional capabilities**, distinct from the verified active core (`Gemini` primary + intra-Gemini fallbacks, `FastLocalEmbedding` `384`D, `English`/`Hindi`/`Odia`, SMTP, SQLite `v7`, Supabase `ES256`).
+- **Pending Commit & History Plans:** The `4`-file docs-only commit manifest and optional non-executed isolated `git-filter-repo` history remediation plan are finalized in [FINAL_GITHUB_RELEASE_MANIFEST.md](./FINAL_GITHUB_RELEASE_MANIFEST.md).

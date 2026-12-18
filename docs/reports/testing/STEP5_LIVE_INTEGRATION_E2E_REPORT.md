@@ -180,7 +180,7 @@ Verified through existing & updated automated unit/integration tests (no live up
 - **Dispatches & Audits Preserved:** `notification_dispatches = 4`, `audit_logs = 23` (zero emails sent in Step 5).
 - **Vector Store Preserved (`backend/vector_store/store_info.json`):** `chunk_count = 45`, `embedding_model = FastLocalEmbedding`, `dimension = 384`.
 - **Backups Preserved (`backend/data/backups`):** `7` top-level entries (`11` recursive files) intact.
-- **Note on Ephemeral Chat Session Rows:** Pre-existing sessions (`guest_session_100`, `grandora_126a857e08a949f6`) remain untouched; live browser/HTTP probes during Step 5 added two transient chat sessions (`grandora_27cc86bfc04448e4` soft-deleted in Playwright E2E, `grandora_741b2af7897248a6` created by CSRF `POST /api/chat` test).
+- **Note on Ephemeral Chat Session Rows:** Pre-existing sessions (`<HISTORICAL_TOMBSTONE_SESSION>`, `<LEGACY_PRE_EXISTING_SESSION>`) remain untouched; live browser/HTTP probes during Step 5 added two transient chat sessions (`<STEP5_TOMBSTONE_2>` soft-deleted in Playwright E2E, `<PRE_PART5_ANON_SESSION>` created by CSRF `POST /api/chat` test).
 
 ---
 

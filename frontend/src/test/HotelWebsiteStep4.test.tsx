@@ -388,56 +388,34 @@ describe('Step 4 Website Components: Pricing, Hero, Navbar, Policies & Footer', 
     expect(screen.getAllByText('Rate on Inquiry').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('renders HeroSection without conflicting min-height classes, accessible Navbar admin link, and Policies tabs', () => {
+  it('renders HeroSection without conflicting min-height classes, accessible Navbar admin link, and Grandora AI promotion', () => {
     authMockState.user = { id: 'admin-1', email: 'admin@grandora.test', app_metadata: { role: 'admin' } };
     authMockState.isAdmin = true;
+    const onOpenAi = vi.fn();
 
     const { container } = render(
       <MemoryRouter>
-        <Navbar activeSection="home" onOpenAi={vi.fn()} onBookNow={vi.fn()} onOpenAuth={vi.fn()} />
-        <HeroSection onExploreRooms={vi.fn()} onOpenAi={vi.fn()} />
-        <PoliciesAndLocationSection
-          policies={[
-            {
-              id: 'p1',
-              category: 'check-in',
-              title: 'Check-In Policy',
-              summary: '2:00 PM check-in',
-              details: ['Standard Check-In Time: 2:00 PM'],
-            },
-          ]}
-        />
-        <Footer overview={SAMPLE_OVERVIEW} onOpenAi={vi.fn()} />
+        <Navbar activeSection="home" onOpenAi={onOpenAi} onBookNow={vi.fn()} onOpenAuth={vi.fn()} />
+        <HeroSection onExploreRooms={vi.fn()} onOpenAi={onOpenAi} />
+        <PoliciesAndLocationSection onOpenAi={onOpenAi} />
+        <Footer overview={SAMPLE_OVERVIEW} onOpenAi={onOpenAi} />
       </MemoryRouter>
     );
 
     const hero = container.querySelector('#home');
     expect(hero?.className).not.toContain('min-h-[86vh] min-h-[620px]');
     expect(screen.getByRole('link', { name: /Admin Console/i })).toHaveAttribute('href', '/admin');
-    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'policy-tab-check-in');
+    expect(screen.getByRole('heading', { name: /How Can We Assist You\?/i })).toBeInTheDocument();
+    expect(screen.getByText(/Available in English, Hindi & Odia/i)).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Key Transit & Nearby Landmarks/i)).not.toBeInTheDocument();
   });
 
-  it('supports keyboard tab switching in Policies, Gallery lightbox counter/Escape, and Contact message counter', () => {
+  it('triggers Grandora AI drawer from CTA and topic chips, preserves legal links, and supports Gallery lightbox and Contact counter', () => {
+    const onOpenAi = vi.fn();
     render(
       <MemoryRouter>
-        <PoliciesAndLocationSection
-          policies={[
-            {
-              id: 'p1',
-              category: 'check-in',
-              title: 'Check-In Policy',
-              summary: '2:00 PM check-in',
-              details: ['Standard Check-In Time: 2:00 PM'],
-            },
-            {
-              id: 'p2',
-              category: 'booking',
-              title: 'Booking & Rates Policy',
-              summary: 'Published rates exclude GST.',
-              details: ['Booking Deposit: One night room rate.'],
-            },
-          ]}
-        />
+        <PoliciesAndLocationSection onOpenAi={onOpenAi} />
         <GallerySection
           items={[
             {
@@ -462,9 +440,27 @@ describe('Step 4 Website Components: Pricing, Hero, Navbar, Policies & Footer', 
       </MemoryRouter>
     );
 
-    const checkInTab = screen.getByRole('tab', { name: 'Check-In & Out' });
-    fireEvent.keyDown(checkInTab, { key: 'ArrowRight' });
-    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'policy-tab-booking');
+    fireEvent.click(screen.getByRole('button', { name: /Chat with Grandora AI/i }));
+    expect(onOpenAi).toHaveBeenCalledWith();
+
+    for (const label of [
+      'Room Information',
+      'Hotel Policies',
+      'Transportation',
+      'Dining & Facilities',
+      'Guest Services',
+    ]) {
+      fireEvent.click(screen.getByRole('button', { name: label }));
+    }
+    expect(onOpenAi).toHaveBeenCalledTimes(6);
+    expect(onOpenAi).toHaveBeenLastCalledWith(expect.stringMatching(/front desk|services/i));
+
+    expect(screen.getByRole('link', { name: /Booking & Cancellation Policy/i })).toHaveAttribute(
+      'href',
+      '/inquiry-policy'
+    );
+    expect(screen.getByRole('link', { name: /Terms & Guest Rules/i })).toHaveAttribute('href', '/terms');
+    expect(screen.getByRole('link', { name: /Privacy Policy/i })).toHaveAttribute('href', '/privacy-policy');
 
     fireEvent.click(screen.getByRole('button', { name: /Atrium Lobby/i }));
     expect(screen.getByRole('dialog', { name: 'Atrium Lobby' })).toBeInTheDocument();

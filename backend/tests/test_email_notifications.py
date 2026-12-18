@@ -45,6 +45,27 @@ def _mint_admin_jwt(sub: str = "admin-email-test", email: str = "admin@grandora.
     return jwt.encode(payload, _PRIVATE_KEY, algorithm="ES256", headers={"kid": _TEST_KID})
 
 
+def _mint_guest_jwt(
+    sub: str = "guest-email-test",
+    email: str = "guest@example.org",
+    email_verified: bool = True,
+) -> str:
+    now = datetime.now(timezone.utc)
+    app_meta: dict = {"role": "guest"}
+    if email_verified:
+        app_meta["email_verified"] = True
+    payload = {
+        "sub": sub,
+        "email": email,
+        "aud": "authenticated",
+        "iss": _ISSUER,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=30)).timestamp()),
+        "app_metadata": app_meta,
+    }
+    return jwt.encode(payload, _PRIVATE_KEY, algorithm="ES256", headers={"kid": _TEST_KID})
+
+
 @pytest.fixture()
 def isolated_email_env(tmp_path: Path, monkeypatch):
     db_file = tmp_path / "isolated_email_test.db"
@@ -98,7 +119,10 @@ def test_inquiry_submission_sends_admin_and_guest_notifications_without_duplicat
         "message": "Late evening arrival",
     }
 
-    res1 = client.post("/api/inquiries", json=payload)
+    guest_headers = {
+        "Authorization": f"Bearer {_mint_guest_jwt('uid-priya', 'priya.verma@example.org')}"
+    }
+    res1 = client.post("/api/inquiries", json=payload, headers=guest_headers)
     assert res1.status_code == 201
     ref_id = res1.json()["referenceId"]
 
@@ -111,7 +135,7 @@ def test_inquiry_submission_sends_admin_and_guest_notifications_without_duplicat
     assert "does not constitute a confirmed room reservation" in guest_mail["body"]
 
     # Immediate accidental duplicate submission must not dispatch duplicate notifications
-    res2 = client.post("/api/inquiries", json=payload)
+    res2 = client.post("/api/inquiries", json=payload, headers=guest_headers)
     assert res2.status_code == 201
     assert res2.json()["referenceId"] == ref_id
     assert len(sent) == 2
@@ -122,8 +146,12 @@ def test_status_update_notifies_guest_only_on_status_change_and_redacts_internal
     check_in = (datetime.now(timezone.utc) + timedelta(days=20)).strftime("%Y-%m-%d")
     check_out = (datetime.now(timezone.utc) + timedelta(days=22)).strftime("%Y-%m-%d")
 
+    guest_headers = {
+        "Authorization": f"Bearer {_mint_guest_jwt('uid-rohan', 'rohan.das@example.org')}"
+    }
     create_res = client.post(
         "/api/inquiries",
+        headers=guest_headers,
         json={
             "fullName": "Rohan Das",
             "email": "rohan.das@example.org",
@@ -178,11 +206,15 @@ def test_status_update_notifies_guest_only_on_status_change_and_redacts_internal
 def test_smtp_failure_preserves_inquiry_and_sanitizes_headers(isolated_email_env, monkeypatch):
     client, repo, svc, _sent = isolated_email_env
 
+    guest_headers = {
+        "Authorization": f"Bearer {_mint_guest_jwt('uid-neha', 'neha.kapoor@example.org')}"
+    }
     # Force low-level SMTP failure to confirm non-blocking preservation
     with patch("app.services.email_service.smtplib.SMTP", side_effect=OSError("SMTP unreachable")):
         monkeypatch.setattr(svc, "_send_sync", EmailService._send_sync.__get__(svc, EmailService))
         res = client.post(
             "/api/inquiries",
+            headers=guest_headers,
             json={
                 "fullName": "Neha Kapoor",
                 "email": "neha.kapoor@example.org",
@@ -234,8 +266,12 @@ def test_durable_dedup_survives_restart_and_concurrent_updates_send_once(isolate
     check_in = (datetime.now(timezone.utc) + timedelta(days=30)).strftime("%Y-%m-%d")
     check_out = (datetime.now(timezone.utc) + timedelta(days=32)).strftime("%Y-%m-%d")
 
+    guest_headers = {
+        "Authorization": f"Bearer {_mint_guest_jwt('uid-asha', 'asha.iyer@example.org')}"
+    }
     create_res = client.post(
         "/api/inquiries",
+        headers=guest_headers,
         json={
             "fullName": "Asha Iyer",
             "email": "asha.iyer@example.org",
@@ -364,8 +400,12 @@ def test_email_tls_context_plaintext_auth_rejection_html_escaping_and_privacy(is
     sent.clear()
     check_in = (datetime.now(timezone.utc) + timedelta(days=35)).strftime("%Y-%m-%d")
     check_out = (datetime.now(timezone.utc) + timedelta(days=37)).strftime("%Y-%m-%d")
+    guest_headers = {
+        "Authorization": f"Bearer {_mint_guest_jwt('uid-kavita', 'kavita.rao@example.org')}"
+    }
     create_res = client.post(
         "/api/inquiries",
+        headers=guest_headers,
         json={
             "fullName": "Kavita Rao",
             "email": "kavita.rao@example.org",
@@ -379,11 +419,10 @@ def test_email_tls_context_plaintext_auth_rejection_html_escaping_and_privacy(is
         },
     )
     assert create_res.status_code == 201
-    claim_tok = create_res.json().get("claimToken")
-    assert claim_tok
+    assert create_res.json().get("claimToken") is None
     assert len(sent) == 2
     for msg in sent:
-        assert claim_tok not in msg["body"]
+        assert "uid-kavita" not in msg["body"]
         assert "claimTokenHash" not in msg["body"]
         assert "adminNotes" not in msg["body"]
 

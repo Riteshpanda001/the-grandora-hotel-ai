@@ -35,7 +35,7 @@
 
 | Method | Path | Auth Required | Notes |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/inquiries` | Optional JWT | Validates Unicode names, email/phone, `Asia/Kolkata` dates, `90`-night max stay, and category occupancy (`3`/`4`/`20`/`200`). Anonymous submissions return a single-use `claimToken` (only SHA-256 hash stored). Rate-limited (`HTTP 429`). |
+| `POST` | `/api/inquiries` | Verified-email JWT (`401`/`403`) | Validates Unicode names, email/phone, `Asia/Kolkata` dates, `90`-night max stay, and category occupancy (`3`/`4`/`20`/`200`). Rejects anonymous submissions (`401`) and unverified emails (`403`); links inquiries directly to `current_user.id` (`claimToken: null`). Rate-limited (`HTTP 429`). |
 | `GET` | `/api/inquiries/my` | Guest/Admin JWT (`401`) | Lists strictly `user_id == current_user.id` records (sanitized; omits `adminNotes`/`assignedStaff`) |
 | `POST` | `/api/inquiries/claim` | Verified-email JWT (`401`/`403`) | Atomically binds unowned inquiry (`referenceId` + `claimToken`) within `24h` TTL |
 | `GET` | `/api/inquiries/{referenceId}` | Owner JWT or Admin JWT (`401`/`403`/`404`) | Returns guest-sanitized record to owner or full record to admin |

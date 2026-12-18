@@ -159,7 +159,7 @@ SQLite (`backend/data/grandora.db`) runs in **WAL mode** with per-connection for
 | `GET` | `/api/chat/sessions` | Authenticated | List guest's active chat sessions |
 | `POST` | `/api/feedback` | Public / Optional JWT | Submit AI response rating (persisted to SQLite) |
 | `GET` | `/api/feedback` | Admin Only | Retrieve guest feedback entries |
-| `POST` | `/api/inquiries` | Public / Optional JWT | Submit reservation/event inquiry (rate-limited, deduplicated) |
+| `POST` | `/api/inquiries` | Verified-Email JWT (`401`/`403`) | Submit reservation/event inquiry linked to guest account (rate-limited, deduplicated) |
 | `GET` | `/api/inquiries/my` | Authenticated | Retrieve guest's own inquiries |
 | `GET` | `/api/inquiries` | Admin Only | Search, filter, sort & paginate all inquiries |
 | `GET` | `/api/inquiries/stats` | Admin Only | Inquiry counts by status |

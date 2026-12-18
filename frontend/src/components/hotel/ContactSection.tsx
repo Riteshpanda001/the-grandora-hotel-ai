@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Phone, Globe, MapPin, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Phone, Globe, MapPin, Clock, CheckCircle2, AlertCircle, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
 import type { AuthView } from '../../types/auth.ts';
 import type {
@@ -20,14 +20,25 @@ import {
   type InquiryFieldErrors,
   type InquiryFormInput,
 } from '../../lib/inquiryValidation.ts';
-import { savePendingInquiryClaim } from '../../lib/pendingClaim.ts';
+import {
+  clearPendingInquiryDraft,
+  loadPendingInquiryDraft,
+  savePendingInquiryDraft,
+} from '../../lib/pendingInquiryDraft.ts';
+import { isSessionExpired, isUserEmailVerified } from '../../lib/redirect.ts';
+
+interface OpenAuthOptions {
+  prefillName?: string | null;
+  prefillEmail?: string | null;
+  sessionNotice?: string | null;
+}
 
 interface ContactSectionProps {
   overview: HotelOverview;
   rooms: RoomCategory[];
   preselectedRoomId: string | null;
   onOpenAi?: (prompt?: string) => void;
-  onOpenAuth?: (view?: AuthView, returnDestination?: string) => void;
+  onOpenAuth?: (view?: AuthView, returnDestination?: string, options?: OpenAuthOptions) => void;
 }
 
 function formatRateLabel(rate: number | null): string {
@@ -47,7 +58,8 @@ export function ContactSection({
   preselectedRoomId,
   onOpenAuth,
 }: ContactSectionProps) {
-  const { user, session, loading: authLoading } = useAuth();
+  const { user, session, loading: authLoading, expireSession } = useAuth();
+  const isEmailVerified = isUserEmailVerified(user);
   const defaultRoomId = preselectedRoomId ?? rooms[0]?.id ?? 'deluxe-room';
 
   const [form, setForm] = useState<InquiryFormInput>({
@@ -65,18 +77,19 @@ export function ContactSection({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<InquiryFieldErrors>({});
   const [confirmation, setConfirmation] = useState<InquiryConfirmation | null>(null);
-  const [hadAnonymousClaim, setHadAnonymousClaim] = useState(false);
+  const [restoredFromDraft, setRestoredFromDraft] = useState(false);
 
   const submittingRef = useRef(false);
   const errorBannerRef = useRef<HTMLDivElement | null>(null);
   const prevUserIdRef = useRef<string | null>(null);
+  const appliedInitialDraftRef = useRef(false);
   const dirtyContactRef = useRef({
     fullName: false,
     email: false,
     phone: false,
   });
 
-  // Synchronize contact auto-fill safely with account switches, logout, and unsaved guest edits
+  // Synchronize contact auto-fill and saved inquiry drafts across auth transitions
   useEffect(() => {
     let cancelled = false;
     if (authLoading || cancelled) return;
@@ -85,11 +98,12 @@ export function ContactSection({
     const prevUserId = prevUserIdRef.current;
 
     if (!currentUserId) {
-      // On logout, wipe account-populated contact fields and active confirmation
+      // On explicit logout, wipe account-populated contact fields, pending draft, and confirmation
       if (prevUserId !== null) {
+        clearPendingInquiryDraft();
+        setRestoredFromDraft(false);
         dirtyContactRef.current = { fullName: false, email: false, phone: false };
         setConfirmation(null);
-        setHadAnonymousClaim(false);
         setError(null);
         setFieldErrors({});
         setForm((prev) => ({
@@ -98,6 +112,28 @@ export function ContactSection({
           email: '',
           phone: '',
         }));
+      } else if (!appliedInitialDraftRef.current) {
+        appliedInitialDraftRef.current = true;
+        const draft = loadPendingInquiryDraft();
+        if (draft) {
+          const validRoomId = rooms.some((r) => r.id === draft.roomId) ? draft.roomId : defaultRoomId;
+          dirtyContactRef.current = {
+            fullName: Boolean(draft.fullName),
+            email: Boolean(draft.email),
+            phone: Boolean(draft.phone),
+          };
+          setForm({
+            fullName: draft.fullName,
+            email: draft.email,
+            phone: draft.phone,
+            checkInDate: draft.checkInDate,
+            checkOutDate: draft.checkOutDate,
+            guests: draft.guests,
+            roomId: validRoomId,
+            inquiryType: draft.inquiryType,
+            message: draft.message,
+          });
+        }
       }
       prevUserIdRef.current = null;
       return;
@@ -110,33 +146,78 @@ export function ContactSection({
       typeof user?.user_metadata?.phone === 'string' ? user.user_metadata.phone.trim() : '';
 
     if (prevUserId !== currentUserId) {
-      // Account login or account switch: discard any prior account state immediately
-      dirtyContactRef.current = { fullName: false, email: false, phone: false };
+      const switchingAccounts = prevUserId !== null;
+      if (switchingAccounts) {
+        clearPendingInquiryDraft();
+        setRestoredFromDraft(false);
+      }
+
+      const draft = !switchingAccounts ? loadPendingInquiryDraft() : null;
       setConfirmation(null);
-      setHadAnonymousClaim(false);
       setError(null);
       setFieldErrors({});
-      setForm((prev) => ({
-        ...prev,
-        fullName: nextProfileName,
-        email: nextProfileEmail,
-        phone: nextProfilePhone,
-      }));
+
+      if (draft) {
+        const validRoomId = rooms.some((r) => r.id === draft.roomId) ? draft.roomId : defaultRoomId;
+        dirtyContactRef.current = {
+          fullName: Boolean(draft.fullName),
+          email: Boolean(draft.email),
+          phone: Boolean(draft.phone),
+        };
+        setForm({
+          fullName: draft.fullName || nextProfileName,
+          email: draft.email || nextProfileEmail,
+          phone: draft.phone || nextProfilePhone,
+          checkInDate: draft.checkInDate,
+          checkOutDate: draft.checkOutDate,
+          guests: draft.guests,
+          roomId: validRoomId,
+          inquiryType: draft.inquiryType,
+          message: draft.message,
+        });
+        setRestoredFromDraft(isUserEmailVerified(user));
+      } else {
+        dirtyContactRef.current = { fullName: false, email: false, phone: false };
+        setForm((prev) => ({
+          ...prev,
+          fullName: nextProfileName,
+          email: nextProfileEmail,
+          phone: nextProfilePhone,
+        }));
+        setRestoredFromDraft(false);
+      }
       prevUserIdRef.current = currentUserId;
     } else {
-      // Routine session refresh or delayed profile update for the same user: preserve guest edits
-      setForm((prev) => ({
-        ...prev,
-        fullName: dirtyContactRef.current.fullName || prev.fullName ? prev.fullName : nextProfileName,
-        email: dirtyContactRef.current.email || prev.email ? prev.email : nextProfileEmail,
-        phone: dirtyContactRef.current.phone || prev.phone ? prev.phone : nextProfilePhone,
-      }));
+      // Routine session refresh or verification status update for the same user
+      const draft = loadPendingInquiryDraft();
+      if (draft && isUserEmailVerified(user) && !restoredFromDraft) {
+        const validRoomId = rooms.some((r) => r.id === draft.roomId) ? draft.roomId : defaultRoomId;
+        setForm({
+          fullName: draft.fullName || nextProfileName,
+          email: draft.email || nextProfileEmail,
+          phone: draft.phone || nextProfilePhone,
+          checkInDate: draft.checkInDate,
+          checkOutDate: draft.checkOutDate,
+          guests: draft.guests,
+          roomId: validRoomId,
+          inquiryType: draft.inquiryType,
+          message: draft.message,
+        });
+        setRestoredFromDraft(true);
+      } else {
+        setForm((prev) => ({
+          ...prev,
+          fullName: dirtyContactRef.current.fullName || prev.fullName ? prev.fullName : nextProfileName,
+          email: dirtyContactRef.current.email || prev.email ? prev.email : nextProfileEmail,
+          phone: dirtyContactRef.current.phone || prev.phone ? prev.phone : nextProfilePhone,
+        }));
+      }
     }
 
     return () => {
       cancelled = true;
     };
-  }, [user, authLoading]);
+  }, [user, authLoading, defaultRoomId, rooms, restoredFromDraft]);
 
   useEffect(() => {
     if (preselectedRoomId) {
@@ -186,9 +267,10 @@ export function ContactSection({
   };
 
   const handleSubmitAnotherInquiry = () => {
+    clearPendingInquiryDraft();
+    setRestoredFromDraft(false);
     dirtyContactRef.current = { fullName: false, email: false, phone: false };
     setConfirmation(null);
-    setHadAnonymousClaim(false);
     setError(null);
     setFieldErrors({});
     setSubmitting(false);
@@ -235,6 +317,38 @@ export function ContactSection({
       return;
     }
 
+    if (!user || !session || isSessionExpired(session)) {
+      savePendingInquiryDraft(form);
+      if (onOpenAuth) {
+        onOpenAuth('signup', '#contact', {
+          prefillName: form.fullName.trim(),
+          prefillEmail: form.email.trim(),
+          sessionNotice:
+            'A verified Grandora guest account is required to submit an inquiry. Create an account or sign in — your inquiry details are saved.',
+        });
+      } else {
+        setError('Please register or sign in with a verified guest account before submitting your inquiry.');
+        requestAnimationFrame(() => errorBannerRef.current?.focus());
+      }
+      return;
+    }
+
+    if (!isEmailVerified) {
+      savePendingInquiryDraft(form);
+      if (onOpenAuth) {
+        onOpenAuth('verification-pending', '#contact', {
+          prefillName: form.fullName.trim(),
+          prefillEmail: (user.email || form.email).trim(),
+          sessionNotice:
+            'Please verify your email address before submitting your inquiry. Your inquiry details are saved.',
+        });
+      } else {
+        setError('Please verify your email address before submitting your inquiry.');
+        requestAnimationFrame(() => errorBannerRef.current?.focus());
+      }
+      return;
+    }
+
     submittingRef.current = true;
     setSubmitting(true);
 
@@ -242,10 +356,8 @@ export function ContactSection({
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
       };
-      if (session?.access_token) {
-        headers['Authorization'] = `Bearer ${session.access_token}`;
-      }
 
       const response = await fetch('/api/inquiries', {
         method: 'POST',
@@ -255,6 +367,34 @@ export function ContactSection({
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (response.status === 401) {
+          savePendingInquiryDraft(form);
+          expireSession?.();
+          onOpenAuth?.('signin', '#contact', {
+            prefillName: form.fullName.trim(),
+            prefillEmail: (user.email || form.email).trim(),
+            sessionNotice:
+              'Your guest session has expired or needs sign-in. Sign in to review and confirm your saved inquiry.',
+          });
+          throw new Error(
+            extractApiError(
+              data,
+              'Please sign in with a verified guest account before submitting your inquiry.'
+            )
+          );
+        }
+        if (response.status === 403) {
+          savePendingInquiryDraft(form);
+          onOpenAuth?.('verification-pending', '#contact', {
+            prefillName: form.fullName.trim(),
+            prefillEmail: (user.email || form.email).trim(),
+            sessionNotice:
+              'Please verify your email address before submitting your inquiry. Your inquiry details are saved.',
+          });
+          throw new Error(
+            extractApiError(data, 'Please verify your email address before submitting an inquiry.')
+          );
+        }
         if (response.status === 429) {
           throw new Error(
             extractApiError(
@@ -272,16 +412,8 @@ export function ContactSection({
       }
 
       const confirmed = data as InquiryConfirmation;
-      if (confirmed.claimToken && confirmed.referenceId) {
-        savePendingInquiryClaim({
-          referenceId: confirmed.referenceId,
-          claimToken: confirmed.claimToken,
-          createdAt: confirmed.receivedAt,
-        });
-        setHadAnonymousClaim(true);
-      } else {
-        setHadAnonymousClaim(false);
-      }
+      clearPendingInquiryDraft();
+      setRestoredFromDraft(false);
 
       // Never keep raw claimToken inside React UI state rendered to the confirmation card
       setConfirmation({
@@ -371,27 +503,79 @@ export function ContactSection({
               Submit a Guest Inquiry
             </h3>
             <p className="mt-1.5 text-xs text-[#4A5260]">
-              Inquiry submissions are logged directly for written follow-up by the front desk. Submitting an inquiry is not a confirmed reservation.
+              A verified Grandora Hotel guest account is required to submit an inquiry. Submitting an inquiry is not a confirmed reservation until confirmed in writing by the front desk.
             </p>
 
-            {user ? (
-              <div className="mt-3.5 p-2.5 rounded-md bg-[#ECFDF5] border border-[#A7F3D0] text-xs text-[#065F46] flex items-center justify-between gap-2">
-                <span>
-                  Inquiring as <strong>{user.user_metadata?.full_name || user.email}</strong> (Verified Guest)
+            {user && isEmailVerified ? (
+              <div className="mt-3.5 p-2.5 rounded-md bg-[#ECFDF5] border border-[#A7F3D0] text-xs text-[#065F46] flex flex-col gap-1">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck aria-hidden="true" className="w-4 h-4 text-[#047857] shrink-0" />
+                  <span>
+                    Inquiring as <strong>{user.user_metadata?.full_name || user.email}</strong> (Verified Guest)
+                  </span>
                 </span>
+                {restoredFromDraft && (
+                  <span className="text-[11px] text-[#047857] leading-snug">
+                    Your account is verified and your saved inquiry details have been restored. Please review below and click{' '}
+                    <strong>Submit Inquiry to Front Desk</strong> to confirm submission.
+                  </span>
+                )}
               </div>
-            ) : onOpenAuth ? (
-              <div className="mt-3.5 p-2.5 rounded-md bg-[#FFFBF0] border border-[#E5C996] text-xs text-[#744210] flex flex-wrap items-center justify-between gap-2">
-                <span>Have a Grandora guest account?</span>
-                <button
-                  type="button"
-                  onClick={() => onOpenAuth('signin', '#contact')}
-                  className="font-semibold text-[#8A6A35] hover:underline cursor-pointer"
-                >
-                  Sign In to pre-fill
-                </button>
+            ) : user && !isEmailVerified ? (
+              <div className="mt-3.5 p-3 rounded-md bg-[#FFF7E6] border border-[#E3B35A] text-xs text-[#744210] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  A verified guest account is required before submission. Please verify <strong>{user.email}</strong> to continue.
+                </span>
+                {onOpenAuth && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenAuth('verification-pending', '#contact', {
+                        prefillName: form.fullName.trim() || String(user.user_metadata?.full_name || ''),
+                        prefillEmail: (user.email || form.email).trim(),
+                      })
+                    }
+                    className="font-semibold text-[#8A6A35] hover:underline cursor-pointer"
+                  >
+                    Verify Email
+                  </button>
+                )}
               </div>
-            ) : null}
+            ) : (
+              <div className="mt-3.5 p-3 rounded-md bg-[#FFFBF0] border border-[#E5C996] text-xs text-[#744210] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  A verified guest account is required to submit an inquiry. Fill in your inquiry details below to continue with registration or sign in.
+                </span>
+                {onOpenAuth && (
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenAuth('signup', '#contact', {
+                          prefillName: form.fullName.trim(),
+                          prefillEmail: form.email.trim(),
+                        })
+                      }
+                      className="font-semibold text-[#8A6A35] hover:underline cursor-pointer"
+                    >
+                      Register
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenAuth('signin', '#contact', {
+                          prefillName: form.fullName.trim(),
+                          prefillEmail: form.email.trim(),
+                        })
+                      }
+                      className="font-semibold text-[#1F3A5F] hover:underline cursor-pointer"
+                    >
+                      Sign In
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {confirmation ? (
               <div
@@ -414,12 +598,9 @@ export function ContactSection({
                     Status: <b className="text-[#B45309]">{confirmation.statusLabel}</b>
                   </span>
                 </div>
-                {hadAnonymousClaim && !user && (
-                  <p className="mt-3 text-[11px] text-[#4A5260] bg-[#FFFBF0] border border-[#E5C996] rounded-md px-3 py-2">
-                    Your inquiry claim key is securely held in this browser session so you can link{' '}
-                    <b>{confirmation.referenceId}</b> to your Guest Portal account after signing in.
-                  </p>
-                )}
+                <p className="mt-3 text-[11px] text-[#047857] bg-[#ECFDF5] border border-[#A7F3D0] rounded-md px-3 py-2">
+                  This inquiry is linked to your verified Guest Portal account and can be tracked anytime in My Inquiries.
+                </p>
                 <button
                   type="button"
                   onClick={handleSubmitAnotherInquiry}

@@ -272,3 +272,24 @@ export function formatPasswordUpdateError(err: unknown, isRecovery = false): str
 
   return msg || 'Unable to update password. Please try again.';
 }
+
+/**
+ * Checks whether a Supabase user account has a verified/confirmed email address.
+ */
+export function isUserEmailVerified(
+  user:
+    | {
+        email_confirmed_at?: string | null;
+        confirmed_at?: string | null;
+        app_metadata?: Record<string, unknown> | null;
+      }
+    | null
+    | undefined
+): boolean {
+  if (!user) return false;
+  return Boolean(
+    user.email_confirmed_at ||
+      user.confirmed_at ||
+      user.app_metadata?.email_verified === true
+  );
+}

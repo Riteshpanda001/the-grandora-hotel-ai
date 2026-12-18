@@ -188,17 +188,17 @@ def test_invalid_audience_returns_401(client):
 def test_public_inquiry_submission_and_guest_isolation(client):
     """
     Verifies that:
-    1. Unauthenticated visitors can submit room inquiries (HTTP 201).
-    2. Authenticated guests can retrieve their own inquiries via GET /api/inquiries/my (HTTP 200).
-    3. Guests cannot see inquiries submitted by other guests.
+    1. Anonymous inquiry submission is rejected with HTTP 401 and unverified accounts with HTTP 403.
+    2. Verified authenticated guests can submit inquiries (HTTP 201) directly bound to their account.
+    3. Authenticated guests can retrieve only their own inquiries via GET /api/inquiries/my (HTTP 200).
+    4. Legacy unowned walk-in inquiry claiming enforces verified email and claim token ownership.
     """
     guest_email = "isolated.guest@example.in"
     other_email = "other.guest@example.in"
 
-    # Submit inquiry for guest A
     in_a = (datetime.now(timezone.utc) + timedelta(days=10)).strftime("%Y-%m-%d")
     out_a = (datetime.now(timezone.utc) + timedelta(days=12)).strftime("%Y-%m-%d")
-    sub_a = client.post("/api/inquiries", json={
+    payload_a = {
         "fullName": "Isolated Guest",
         "email": guest_email,
         "phone": "+91 91111 22222",
@@ -207,55 +207,98 @@ def test_public_inquiry_submission_and_guest_isolation(client):
         "guests": 2,
         "roomId": "deluxe-room",
         "inquiryType": "Reservation Inquiry",
-    })
+    }
+
+    # Anonymous and unverified submissions must be rejected
+    assert client.post("/api/inquiries", json=payload_a).status_code == 401
+    unverified_token = make_test_token(sub="guest-a-id", email=guest_email, role="guest", email_verified=False)
+    assert (
+        client.post(
+            "/api/inquiries",
+            json=payload_a,
+            headers={"Authorization": f"Bearer {unverified_token}"},
+        ).status_code
+        == 403
+    )
+
+    # Verified guest A and guest B submit directly linked inquiries
+    guest_a_token = make_test_token(sub="guest-a-id", email=guest_email, role="guest", email_verified=True)
+    guest_b_token = make_test_token(sub="guest-b-id", email=other_email, role="guest", email_verified=True)
+
+    sub_a = client.post(
+        "/api/inquiries",
+        json=payload_a,
+        headers={"Authorization": f"Bearer {guest_a_token}"},
+    )
     assert sub_a.status_code == 201
     ref_a = sub_a.json()["referenceId"]
-    claim_a = sub_a.json()["claimToken"]
+    assert sub_a.json().get("claimToken") is None
 
-    # Submit inquiry for guest B
     in_b = (datetime.now(timezone.utc) + timedelta(days=15)).strftime("%Y-%m-%d")
     out_b = (datetime.now(timezone.utc) + timedelta(days=17)).strftime("%Y-%m-%d")
-    sub_b = client.post("/api/inquiries", json={
-        "fullName": "Other Guest",
-        "email": other_email,
-        "phone": "+91 93333 44444",
-        "checkInDate": in_b,
-        "checkOutDate": out_b,
-        "guests": 1,
-        "roomId": "executive-suite",
-        "inquiryType": "Reservation Inquiry",
-    })
+    sub_b = client.post(
+        "/api/inquiries",
+        json={
+            "fullName": "Other Guest",
+            "email": other_email,
+            "phone": "+91 93333 44444",
+            "checkInDate": in_b,
+            "checkOutDate": out_b,
+            "guests": 1,
+            "roomId": "executive-suite",
+            "inquiryType": "Reservation Inquiry",
+        },
+        headers={"Authorization": f"Bearer {guest_b_token}"},
+    )
     assert sub_b.status_code == 201
     ref_b = sub_b.json()["referenceId"]
 
-    # Unverified guest token cannot implicitly view or claim public inquiry by email alone
-    unverified_token = make_test_token(sub="guest-a-id", email=guest_email, role="guest", email_verified=False)
-    pre_claim_resp = client.get("/api/inquiries/my", headers={"Authorization": f"Bearer {unverified_token}"})
-    assert pre_claim_resp.status_code == 200
-    assert not any(i["referenceId"] == ref_a for i in pre_claim_resp.json())
+    my_resp = client.get("/api/inquiries/my", headers={"Authorization": f"Bearer {guest_a_token}"})
+    assert my_resp.status_code == 200
+    my_inquiries = my_resp.json()
+    assert any(i["referenceId"] == ref_a for i in my_inquiries)
+    assert not any(i["referenceId"] == ref_b for i in my_inquiries)
+
+    # Unverified guest token cannot claim legacy unowned record; verified guest can claim matching token
+    from app.db.inquiry_repo import get_inquiry_repository
+    repo = get_inquiry_repository()
+    legacy_ref = "GRD-919101"
+    legacy_claim = "rbac-legacy-claim-token"
+    if not repo.get_by_reference(legacy_ref):
+        repo.create({
+            "referenceId": legacy_ref,
+            "receivedAt": datetime.now(timezone.utc).isoformat(),
+            "fullName": "Isolated Guest",
+            "email": guest_email,
+            "phone": "+91 91111 22222",
+            "checkInDate": in_a,
+            "checkOutDate": out_a,
+            "guests": 2,
+            "roomId": "deluxe-room",
+            "inquiryType": "Reservation Inquiry",
+            "message": "",
+            "status": "Pending Confirmation",
+            "userId": None,
+            "claimTokenHash": repo.hash_claim_token(legacy_claim),
+            "adminNotes": "",
+            "assignedStaff": "",
+            "updatedAt": None,
+            "updatedBy": None,
+        })
+
     assert client.post(
         "/api/inquiries/claim",
-        json={"referenceId": ref_a, "claimToken": claim_a},
+        json={"referenceId": legacy_ref, "claimToken": legacy_claim},
         headers={"Authorization": f"Bearer {unverified_token}"},
     ).status_code == 403
 
-    # Guest A signs in with verified email and explicitly claims unowned ref_a using claimToken
-    guest_token = make_test_token(sub="guest-a-id", email=guest_email, role="guest", email_verified=True)
     claim_resp = client.post(
         "/api/inquiries/claim",
-        json={"referenceId": ref_a, "claimToken": claim_a},
-        headers={"Authorization": f"Bearer {guest_token}"},
+        json={"referenceId": legacy_ref, "claimToken": legacy_claim},
+        headers={"Authorization": f"Bearer {guest_a_token}"},
     )
     assert claim_resp.status_code == 200
-    assert ref_a in claim_resp.json()["linkedReferences"]
-
-    my_resp = client.get("/api/inquiries/my", headers={"Authorization": f"Bearer {guest_token}"})
-    assert my_resp.status_code == 200
-    my_inquiries = my_resp.json()
-
-    # Guest A sees owned ref_a, but NOT ref_b
-    assert any(i["referenceId"] == ref_a for i in my_inquiries)
-    assert not any(i["referenceId"] == ref_b for i in my_inquiries)
+    assert legacy_ref in claim_resp.json()["linkedReferences"]
 
 
 # -----------------------------------------------------------------------------
@@ -274,10 +317,17 @@ def test_admin_full_management_lifecycle(client):
         sub="admin-user-01",
         email="general.manager@thegrandora.com",
         role="admin",
+        email_verified=True,
     )
     admin_headers = {"Authorization": f"Bearer {admin_token}"}
 
-    # 1. Create a test inquiry
+    # 1. Create a verified guest test inquiry
+    guest_token = make_test_token(
+        sub="vip-guest-01",
+        email="vip.test@example.com",
+        role="guest",
+        email_verified=True,
+    )
     vip_in = (datetime.now(timezone.utc) + timedelta(days=20)).strftime("%Y-%m-%d")
     vip_out = (datetime.now(timezone.utc) + timedelta(days=23)).strftime("%Y-%m-%d")
     create_resp = client.post("/api/inquiries", json={
@@ -288,7 +338,7 @@ def test_admin_full_management_lifecycle(client):
         "guests": 3,
         "roomId": "presidential-suite",
         "inquiryType": "Suite Reservation",
-    })
+    }, headers={"Authorization": f"Bearer {guest_token}"})
     assert create_resp.status_code == 201
     ref_id = create_resp.json()["referenceId"]
 
@@ -343,8 +393,8 @@ def test_guest_ownership_and_anti_tampering(client):
     user_a_id = "user-uuid-aaaa-1111"
     user_b_id = "user-uuid-bbbb-2222"
 
-    token_a = make_test_token(sub=user_a_id, email="guest_a@example.com", role="guest")
-    token_b = make_test_token(sub=user_b_id, email="guest_b@example.com", role="guest")
+    token_a = make_test_token(sub=user_a_id, email="guest_a@example.com", role="guest", email_verified=True)
+    token_b = make_test_token(sub=user_b_id, email="guest_b@example.com", role="guest", email_verified=True)
     headers_a = {"Authorization": f"Bearer {token_a}"}
     headers_b = {"Authorization": f"Bearer {token_b}"}
 

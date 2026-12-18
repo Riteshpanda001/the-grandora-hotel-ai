@@ -240,25 +240,57 @@ def test_email_verified_ignores_user_metadata_and_uses_trusted_claims_or_admin_l
 
 def test_unauthorized_cross_account_and_concurrent_inquiry_claims():
     client = TestClient(app)
+    repo = InquiryRepository()
 
-    # 1. Anonymous guest submits inquiry -> receives referenceId + single-use claimToken
-    create_res = client.post(
-        "/api/inquiries",
-        json={
-            "fullName": "Claim Proof Guest",
-            "email": "claimproof@grandora.test",
-            "phone": "9876543210",
-            "checkIn": (datetime.now(timezone.utc) + timedelta(days=10)).strftime("%Y-%m-%d"),
-            "checkOut": (datetime.now(timezone.utc) + timedelta(days=12)).strftime("%Y-%m-%d"),
-            "roomType": "Deluxe King Room",
-            "guests": 2,
-        },
+    # 1. Anonymous & unverified POST /api/inquiries requests are strictly rejected (401 / 403)
+    anon_payload = {
+        "fullName": "Claim Proof Guest",
+        "email": "claimproof@grandora.test",
+        "phone": "9876543210",
+        "checkInDate": (datetime.now(timezone.utc) + timedelta(days=10)).strftime("%Y-%m-%d"),
+        "checkOutDate": (datetime.now(timezone.utc) + timedelta(days=12)).strftime("%Y-%m-%d"),
+        "roomId": "deluxe-room",
+        "guests": 2,
+        "inquiryType": "Reservation Inquiry",
+    }
+    assert client.post("/api/inquiries", json=anon_payload).status_code == 401
+    unverified_submit_jwt = _mint_jwt(
+        sub="unverified-submit-0",
+        email="claimproof@grandora.test",
+        email_verified=False,
     )
-    assert create_res.status_code == 201
-    created = create_res.json()
-    ref_id = created["referenceId"]
-    claim_token = created.get("claimToken")
-    assert claim_token and len(claim_token) >= 24
+    assert (
+        client.post(
+            "/api/inquiries",
+            json=anon_payload,
+            headers={"Authorization": f"Bearer {unverified_submit_jwt}"},
+        ).status_code
+        == 403
+    )
+
+    # Seed legacy unowned walk-in inquiry with one-time claim token hash
+    ref_id = "GRD-989801"
+    claim_token = "sec-hardening-claim-proof-token-0123456789"
+    repo.create({
+        "referenceId": ref_id,
+        "receivedAt": datetime.now(timezone.utc).isoformat(),
+        "fullName": "Claim Proof Guest",
+        "email": "claimproof@grandora.test",
+        "phone": "9876543210",
+        "checkInDate": anon_payload["checkInDate"],
+        "checkOutDate": anon_payload["checkOutDate"],
+        "guests": 2,
+        "roomId": "deluxe-room",
+        "inquiryType": "Reservation Inquiry",
+        "message": "",
+        "status": "Pending Confirmation",
+        "userId": None,
+        "claimTokenHash": repo.hash_claim_token(claim_token),
+        "adminNotes": "",
+        "assignedStaff": "",
+        "updatedAt": None,
+        "updatedBy": None,
+    })
 
     owner_jwt = _mint_jwt(
         sub="owner-claim-1",
@@ -300,24 +332,28 @@ def test_unauthorized_cross_account_and_concurrent_inquiry_claims():
     assert client.get(f"/api/inquiries/{ref_id}", headers={"Authorization": f"Bearer {other_jwt}"}).status_code == 403
 
     # 4. Legitimate concurrent claims on the same referenceId -> exactly ONE succeeds
-    # Create a fresh anonymous inquiry (distinct email to avoid 10-min dedup merge) to test concurrent race
-    create_race = client.post(
-        "/api/inquiries",
-        json={
-            "fullName": "Race Proof Guest",
-            "email": "raceproof@grandora.test",
-            "phone": "9876543211",
-            "checkInDate": "2027-07-15",
-            "checkOutDate": "2027-07-17",
-            "roomType": "Deluxe King Room",
-            "guests": 2,
-        },
-    )
-    assert create_race.status_code == 201
-    race_ref = create_race.json()["referenceId"]
-    race_tok = create_race.json()["claimToken"]
-
-    repo = InquiryRepository()
+    race_ref = "GRD-989802"
+    race_tok = "sec-hardening-race-proof-token-0123456789"
+    repo.create({
+        "referenceId": race_ref,
+        "receivedAt": datetime.now(timezone.utc).isoformat(),
+        "fullName": "Race Proof Guest",
+        "email": "raceproof@grandora.test",
+        "phone": "9876543211",
+        "checkInDate": "2027-07-15",
+        "checkOutDate": "2027-07-17",
+        "guests": 2,
+        "roomId": "deluxe-room",
+        "inquiryType": "Reservation Inquiry",
+        "message": "",
+        "status": "Pending Confirmation",
+        "userId": None,
+        "claimTokenHash": repo.hash_claim_token(race_tok),
+        "adminNotes": "",
+        "assignedStaff": "",
+        "updatedAt": None,
+        "updatedBy": None,
+    })
 
     def _attempt_claim(uid: str) -> bool:
         return repo.link_owner_if_unowned(

@@ -27,6 +27,7 @@ import {
   validatePasswordChangeInputs,
   formatPasswordUpdateError,
   isPasswordUpdateSessionError,
+  isUserEmailVerified,
   SUPABASE_MIN_PASSWORD_LENGTH,
   SUPABASE_MAX_PASSWORD_LENGTH,
 } from '../../lib/redirect.ts';
@@ -40,6 +41,8 @@ interface GuestAuthModalProps {
   onNavigateDestination?: (destination: string) => void;
   isRouteModal?: boolean;
   sessionNotice?: string | null;
+  prefillName?: string | null;
+  prefillEmail?: string | null;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -66,6 +69,8 @@ export function GuestAuthModal({
   onNavigateDestination,
   isRouteModal = false,
   sessionNotice = null,
+  prefillName = null,
+  prefillEmail = null,
 }: GuestAuthModalProps) {
   const navigate = useNavigate();
   const {
@@ -221,12 +226,43 @@ export function GuestAuthModal({
   useEffect(() => {
     if (isRecoveryMode) {
       switchView('update-password', { preserveNotices: true });
-    } else if (user && (view === 'signin' || view === 'signup' || view === 'verification-pending')) {
-      switchView('portal', { preserveNotices: true });
+    } else if (
+      user &&
+      (view === 'signin' || view === 'signup' || (view === 'verification-pending' && isUserEmailVerified(user)))
+    ) {
+      if (isOpen && !isRouteModal && returnDestination && isUserEmailVerified(user)) {
+        clearPortalTimer();
+        clearSensitiveFields();
+        clearAuthError();
+        setSuccessMessage(null);
+        clearAuthLinkError?.();
+        clearAuthLinkNotice?.();
+        onClose();
+        if (onNavigateDestination) {
+          onNavigateDestination(sanitizeRedirectTarget(returnDestination, '#contact', true));
+        }
+      } else {
+        switchView('portal', { preserveNotices: true });
+      }
     } else if (!user && (view === 'portal' || view === 'update-password')) {
       switchView('signin', { preserveNotices: true });
     }
-  }, [user, isRecoveryMode, view, switchView]);
+  }, [
+    user,
+    isRecoveryMode,
+    view,
+    isOpen,
+    isRouteModal,
+    returnDestination,
+    switchView,
+    clearPortalTimer,
+    clearSensitiveFields,
+    clearAuthError,
+    clearAuthLinkError,
+    clearAuthLinkNotice,
+    onClose,
+    onNavigateDestination,
+  ]);
 
   // Sync initial view and surface expired/invalid link errors cleanly on open or route view change
   useEffect(() => {
@@ -249,14 +285,26 @@ export function GuestAuthModal({
     setSuccessMessage(null);
     clearSensitiveFields();
 
+    const trimmedPrefillName = typeof prefillName === 'string' ? prefillName.trim() : '';
+    const trimmedPrefillEmail = typeof prefillEmail === 'string' ? prefillEmail.trim() : '';
+    if (trimmedPrefillName) {
+      setFullName(trimmedPrefillName);
+    }
+    if (trimmedPrefillEmail) {
+      setEmail(trimmedPrefillEmail);
+      setPendingEmail(trimmedPrefillEmail);
+    } else if (user?.email && initialView === 'verification-pending') {
+      setPendingEmail(user.email);
+    }
+
     if (isRecoveryMode) {
       setView('update-password');
-    } else if (user) {
+    } else if (user && !(initialView === 'verification-pending' && !isUserEmailVerified(user))) {
       setView('portal');
     } else {
       setView(initialView);
     }
-  }, [isOpen, initialView, user, isRecoveryMode, authLinkError, clearSensitiveFields]);
+  }, [isOpen, initialView, user, isRecoveryMode, authLinkError, prefillName, prefillEmail, clearSensitiveFields]);
 
   // Focus dialog container cleanly on open + Escape key handling
   useEffect(() => {

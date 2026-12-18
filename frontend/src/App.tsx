@@ -13,6 +13,7 @@ import type { HotelKnowledgePayload } from './types/hotel.ts';
 import type { AuthView } from './types/auth.ts';
 import { useAuth } from './context/AuthContext.tsx';
 import { isSafeSectionHash, isSessionExpired, sanitizeRedirectTarget } from './lib/redirect.ts';
+import { hasPendingInquiryDraft } from './lib/pendingInquiryDraft.ts';
 import { useDocumentMeta } from './hooks/useDocumentMeta.ts';
 import { Navbar } from './components/layout/Navbar.tsx';
 import { HeroSection } from './components/hotel/HeroSection.tsx';
@@ -84,6 +85,9 @@ function HotelLandingPage() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalView, setAuthModalView] = useState<AuthView>('signin');
   const [authReturnDestination, setAuthReturnDestination] = useState<string | null>(null);
+  const [authPrefillName, setAuthPrefillName] = useState<string | null>(null);
+  const [authPrefillEmail, setAuthPrefillEmail] = useState<string | null>(null);
+  const [authSessionNotice, setAuthSessionNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (isRecoveryMode) {
@@ -98,9 +102,20 @@ function HotelLandingPage() {
     }
   }, [isRecoveryMode, authLinkError, authLinkNotice]);
 
-  const handleOpenAuth = (view: AuthView = 'signin', returnDest: string | null = null) => {
+  const handleOpenAuth = (
+    view: AuthView = 'signin',
+    returnDest: string | null = null,
+    options?: {
+      prefillName?: string | null;
+      prefillEmail?: string | null;
+      sessionNotice?: string | null;
+    }
+  ) => {
     setAuthModalView(view);
     setAuthReturnDestination(returnDest);
+    setAuthPrefillName(options?.prefillName ?? null);
+    setAuthPrefillEmail(options?.prefillEmail ?? null);
+    setAuthSessionNotice(options?.sessionNotice ?? null);
     setAuthModalOpen(true);
   };
 
@@ -280,9 +295,18 @@ function HotelLandingPage() {
       {/* Guest Authentication & Account Portal Modal */}
       <GuestAuthModal
         isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setAuthReturnDestination(null);
+          setAuthPrefillName(null);
+          setAuthPrefillEmail(null);
+          setAuthSessionNotice(null);
+        }}
         initialView={authModalView}
         returnDestination={authReturnDestination}
+        prefillName={authPrefillName}
+        prefillEmail={authPrefillEmail}
+        sessionNotice={authSessionNotice}
         onNavigateDestination={(dest) => scrollToSection(dest)}
       />
 
@@ -333,7 +357,11 @@ function GuestAuthRoute({ initialView }: { initialView: 'signin' | 'signup' }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const defaultDest = isAdmin ? '/admin' : '/dashboard';
+  const defaultDest = isAdmin
+    ? '/admin'
+    : hasPendingInquiryDraft()
+      ? '/#contact'
+      : '/dashboard';
   const safeRedirect = sanitizeRedirectTarget(searchParams.get('redirect'), defaultDest, false);
   const sessionExpiredReason = searchParams.get('reason') === 'session_expired';
 
@@ -383,7 +411,12 @@ function AuthCallbackRoute({ mode }: { mode: 'callback' | 'reset' }) {
   }
 
   if (session && user && !isSessionExpired(session) && !isRecoveryMode && mode === 'callback') {
-    return <Navigate to={isAdmin ? '/admin' : '/dashboard'} replace />;
+    const callbackDest = isAdmin
+      ? '/admin'
+      : hasPendingInquiryDraft()
+        ? '/#contact'
+        : '/dashboard';
+    return <Navigate to={callbackDest} replace />;
   }
 
   const initialView = isRecoveryMode

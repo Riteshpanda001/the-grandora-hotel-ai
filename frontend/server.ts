@@ -757,19 +757,21 @@ export function createGatewayApp(options: GatewayOptions = {}): express.Express 
     const checkInDate = typeof body.checkInDate === 'string' ? body.checkInDate.trim() : '';
     const checkOutDate = typeof body.checkOutDate === 'string' ? body.checkOutDate.trim() : '';
 
-    if (!fullName || fullName.length < 2) {
-      res.status(400).json({ error: 'Please provide your full name.' });
-      return;
-    }
+    if (req.headers.authorization?.trim()) {
+      if (!fullName || fullName.length < 2) {
+        res.status(400).json({ error: 'Please provide your full name.' });
+        return;
+      }
 
-    if (!email || !isValidEmail(email)) {
-      res.status(400).json({ error: 'Please provide a valid email address.' });
-      return;
-    }
+      if (!email || !isValidEmail(email)) {
+        res.status(400).json({ error: 'Please provide a valid email address.' });
+        return;
+      }
 
-    if (checkInDate && checkOutDate && checkOutDate <= checkInDate) {
-      res.status(400).json({ error: 'Check-out date must be after the check-in date.' });
-      return;
+      if (checkInDate && checkOutDate && checkOutDate <= checkInDate) {
+        res.status(400).json({ error: 'Check-out date must be after the check-in date.' });
+        return;
+      }
     }
 
     await proxyJsonRequest(req, res, config, {

@@ -3,15 +3,27 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { HotelOverview, RoomCategory } from '../types/hotel.ts';
 
+const appMockAuth = {
+  user: null as null | {
+    id: string;
+    email?: string;
+    email_confirmed_at?: string | null;
+    user_metadata?: { full_name?: string; phone?: string };
+    app_metadata?: { role?: string; email_verified?: boolean };
+  },
+  session: null as null | { access_token: string },
+};
+
 // Mock AuthContext safely in unit tests (never calling real Supabase endpoints)
 vi.mock('../context/AuthContext.tsx', () => ({
   useAuth: () => ({
-    user: null,
-    session: null,
+    user: appMockAuth.user,
+    session: appMockAuth.session,
     loading: false,
     isAdmin: false,
     isRecoveryMode: false,
     clearRecoveryMode: vi.fn(),
+    expireSession: vi.fn(),
     signUp: vi.fn(),
     signIn: vi.fn(),
     signOut: vi.fn(),
@@ -99,6 +111,9 @@ describe('Navbar navigation and responsive menu', () => {
 describe('ContactSection inquiry form & validation', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.localStorage.clear();
+    appMockAuth.user = null;
+    appMockAuth.session = null;
   });
 
   it('validates past check-in dates and over-occupancy before API call', async () => {
@@ -131,7 +146,16 @@ describe('ContactSection inquiry form & validation', () => {
     expect(await screen.findByText(/Maximum occupancy for Deluxe Room is 3 guests/i)).toBeInTheDocument();
   });
 
-  it('submits valid inquiry and displays reference ID confirmation', async () => {
+  it('submits valid inquiry for verified guests and displays reference ID confirmation', async () => {
+    appMockAuth.user = {
+      id: 'app-test-guest-1',
+      email: 'aarav@example.org',
+      email_confirmed_at: '2026-12-01T09:00:00Z',
+      user_metadata: { full_name: 'Aarav Patel' },
+      app_metadata: { role: 'guest', email_verified: true },
+    };
+    appMockAuth.session = { access_token: 'verified-app-test-jwt' };
+
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(
         JSON.stringify({
@@ -168,6 +192,9 @@ describe('ContactSection inquiry form & validation', () => {
 describe('AiAssistantDrawer streaming, feedback, and error recovery', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.localStorage.clear();
+    appMockAuth.user = null;
+    appMockAuth.session = null;
   });
 
   it('streams SSE tokens progressively and submits thumbs-up feedback', async () => {

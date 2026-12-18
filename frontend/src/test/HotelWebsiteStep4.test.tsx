@@ -7,10 +7,11 @@ const authMockState = {
   user: null as null | {
     id: string;
     email?: string;
+    email_confirmed_at?: string | null;
     user_metadata?: { full_name?: string; phone?: string };
-    app_metadata?: { role?: string };
+    app_metadata?: { role?: string; email_verified?: boolean };
   },
-  session: null as null | { access_token: string },
+  session: null as null | { access_token: string; expires_at?: number },
   loading: false,
   isAdmin: false,
 };
@@ -47,7 +48,10 @@ import { GallerySection } from '../components/hotel/GallerySection.tsx';
 import { PoliciesAndLocationSection } from '../components/hotel/PoliciesAndLocationSection.tsx';
 import { Footer } from '../components/layout/Footer.tsx';
 import { getHotelLocalDateIso } from '../lib/inquiryValidation.ts';
-import { clearPendingInquiryClaims, getPendingInquiryClaims } from '../lib/pendingClaim.ts';
+import {
+  clearPendingInquiryDraft,
+  loadPendingInquiryDraft,
+} from '../lib/pendingInquiryDraft.ts';
 
 const SAMPLE_OVERVIEW: HotelOverview = {
   name: 'The Grandora Hotel',
@@ -113,12 +117,23 @@ const SAMPLE_ROOMS: RoomCategory[] = [
 describe('Step 4 Inquiry Validation, Auto-Fill & Reset', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    clearPendingInquiryClaims();
+    clearPendingInquiryDraft();
     authMockState.user = null;
     authMockState.session = null;
     authMockState.loading = false;
     authMockState.isAdmin = false;
   });
+
+  const setVerifiedGuestAuth = () => {
+    authMockState.user = {
+      id: 'verified-guest-step4',
+      email: 'guest.verified@example.org',
+      email_confirmed_at: '2026-12-10T10:00:00Z',
+      user_metadata: { full_name: 'Verified Guest', phone: '+91 98765 43210' },
+      app_metadata: { role: 'guest', email_verified: true },
+    };
+    authMockState.session = { access_token: 'verified-guest-token' };
+  };
 
   it('computes Asia/Kolkata local dates across UTC midnight boundaries', () => {
     // 2026-12-12 20:00 UTC == 2026-12-13 01:30 IST
@@ -127,6 +142,7 @@ describe('Step 4 Inquiry Validation, Auto-Fill & Reset', () => {
   });
 
   it('rejects numeric, symbol-only, invalid emails/phones, and preserves Unicode names', async () => {
+    setVerifiedGuestAuth();
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -169,6 +185,7 @@ describe('Step 4 Inquiry Validation, Auto-Fill & Reset', () => {
   });
 
   it('enforces check-out without check-in, same-day check-out, 90-night limit, and occupancy limits', async () => {
+    setVerifiedGuestAuth();
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
     render(
@@ -261,25 +278,35 @@ describe('Step 4 Inquiry Validation, Auto-Fill & Reset', () => {
     expect(screen.getByLabelText(/Phone Number/i)).toHaveValue('');
   });
 
-  it('stores anonymous claimToken safely without exposing it in DOM and resets cleanly on Submit Another Inquiry', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+  it('preserves entered inquiry draft, triggers registration pre-fill when unauthenticated, and restores after verification', async () => {
+    const onOpenAuth = vi.fn();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(
         JSON.stringify({
           referenceId: 'GRD-555111',
           statusLabel: 'Pending Confirmation',
           receivedAt: new Date().toISOString(),
           message: 'Logged under GRD-555111.',
-          claimToken: 'super-secret-claim-token-value',
+          claimToken: null,
         }),
         { status: 201 }
       )
     );
 
-    const { container } = render(
+    const { rerender } = render(
       <MemoryRouter>
-        <ContactSection overview={SAMPLE_OVERVIEW} rooms={SAMPLE_ROOMS} preselectedRoomId="deluxe-room" />
+        <ContactSection
+          overview={SAMPLE_OVERVIEW}
+          rooms={SAMPLE_ROOMS}
+          preselectedRoomId="deluxe-room"
+          onOpenAuth={onOpenAuth}
+        />
       </MemoryRouter>
     );
+
+    expect(
+      screen.getByText(/verified Grandora Hotel guest account is required to submit an inquiry/i)
+    ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Rohan Das' } });
     fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'rohan@example.org' } });
@@ -288,22 +315,72 @@ describe('Step 4 Inquiry Validation, Auto-Fill & Reset', () => {
     fireEvent.change(screen.getByLabelText(/Special Inquiries/i), { target: { value: 'Need early breakfast' } });
     fireEvent.click(screen.getByRole('button', { name: /Submit Inquiry to Front Desk/i }));
 
-    expect(await screen.findByText(/Inquiry Successfully Logged/i)).toBeInTheDocument();
-    expect(container.textContent).not.toContain('super-secret-claim-token-value');
-    expect(getPendingInquiryClaims()).toHaveLength(1);
-    expect(getPendingInquiryClaims()[0].referenceId).toBe('GRD-555111');
+    // Valid unauthenticated submission saves draft and opens Guest Registration pre-filled without calling backend
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(onOpenAuth).toHaveBeenCalledWith(
+      'signup',
+      '#contact',
+      expect.objectContaining({
+        prefillName: 'Rohan Das',
+        prefillEmail: 'rohan@example.org',
+      })
+    );
+    expect(loadPendingInquiryDraft()).toEqual(
+      expect.objectContaining({
+        fullName: 'Rohan Das',
+        email: 'rohan@example.org',
+        checkInDate: '2028-04-10',
+        checkOutDate: '2028-04-12',
+        message: 'Need early breakfast',
+      })
+    );
 
-    // Submit Another Inquiry resets inquiry-specific fields while keeping stored pending claim
+    // After verified guest authentication, details are restored for explicit review & confirmation
+    authMockState.user = {
+      id: 'uid-rohan-verified',
+      email: 'rohan@example.org',
+      email_confirmed_at: '2026-12-18T12:00:00Z',
+      user_metadata: { full_name: 'Rohan Das' },
+      app_metadata: { role: 'guest', email_verified: true },
+    };
+    authMockState.session = { access_token: 'rohan-verified-jwt' };
+    rerender(
+      <MemoryRouter>
+        <ContactSection
+          overview={SAMPLE_OVERVIEW}
+          rooms={SAMPLE_ROOMS}
+          preselectedRoomId="deluxe-room"
+          onOpenAuth={onOpenAuth}
+        />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/your saved inquiry details have been restored/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Check-In Date/i)).toHaveValue('2028-04-10');
+    expect(screen.getByLabelText(/Special Inquiries/i)).toHaveValue('Need early breakfast');
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Guest explicitly confirms submission
+    fireEvent.click(screen.getByRole('button', { name: /Submit Inquiry to Front Desk/i }));
+
+    expect(await screen.findByText(/Inquiry Successfully Logged/i)).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0][1]?.headers).toEqual(
+      expect.objectContaining({ Authorization: 'Bearer rohan-verified-jwt' })
+    );
+    expect(loadPendingInquiryDraft()).toBeNull();
+
+    // Submit Another Inquiry resets inquiry-specific fields cleanly
     fireEvent.click(screen.getByRole('button', { name: /Submit Another Inquiry/i }));
     await waitFor(() => {
       expect(screen.getByLabelText(/Check-In Date/i)).toHaveValue('');
       expect(screen.getByLabelText(/Special Inquiries/i)).toHaveValue('');
       expect(screen.getByLabelText(/Number of Guests/i)).toHaveValue(2);
     });
-    expect(getPendingInquiryClaims()).toHaveLength(1);
   });
 
   it('prevents duplicate inquiry submissions while request is in flight', async () => {
+    setVerifiedGuestAuth();
     let resolveFetch!: (value: Response) => void;
     const pendingFetch = new Promise<Response>((resolve) => {
       resolveFetch = resolve;
@@ -339,6 +416,7 @@ describe('Step 4 Inquiry Validation, Auto-Fill & Reset', () => {
   });
 
   it('displays clear error alerts for HTTP 429 rate limit and 503 backend failures and allows Private Event up to 200 guests', async () => {
+    setVerifiedGuestAuth();
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 429 }))

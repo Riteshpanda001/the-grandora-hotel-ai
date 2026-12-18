@@ -45,6 +45,7 @@ def create_token(
     wrong_key: bool = False,
     aud: str = "authenticated",
     issuer: str = None,
+    email_verified: bool = True,
 ) -> str:
     """Helper creating cryptographically signed tokens for audit verification."""
     settings = get_settings()
@@ -67,6 +68,9 @@ def create_token(
             "full_name": "Audit Test Subject",
         }
     }
+
+    if email_verified:
+        payload["email_verified"] = True
 
     if issuer:
         payload["iss"] = issuer
@@ -193,7 +197,10 @@ def test_admin_access_dashboard_and_manage_inquiries(client):
     assert "total" in stats_data
     assert "pending" in stats_data
 
-    # 2. Create inquiry to manage
+    # 2. Create inquiry to manage (verified guest submission)
+    guest_headers = {
+        "Authorization": f"Bearer {create_token(sub='manageable-guest-uuid', email='manageable@example.com', role='guest', email_verified=True)}"
+    }
     sub_resp = client.post("/api/inquiries", json={
         "fullName": "Manageable Guest",
         "email": "manageable@example.com",
@@ -203,7 +210,8 @@ def test_admin_access_dashboard_and_manage_inquiries(client):
         "checkOutDate": "2027-06-12",
         "guests": 1,
         "inquiryType": "Reservation Inquiry",
-    })
+    }, headers=guest_headers)
+    assert sub_resp.status_code == 201
     ref_id = sub_resp.json()["referenceId"]
 
     # 3. Admin lists inquiries
@@ -330,12 +338,13 @@ def test_regression_public_hotel_info_and_health(client):
 
 def test_regression_public_inquiry_workflow(client):
     """
-    Scenario: Public visitors without login can submit inquiries seamlessly.
-    The response returns a confirmed referenceId and an explicit indicative status.
+    Scenario: Inquiry submission requires authenticated guest with verified email.
+    Anonymous requests get HTTP 401, unverified accounts get HTTP 403, and verified
+    guests receive HTTP 201 linked directly to their Guest Dashboard.
     """
-    public_payload = {
-        "fullName": "Public Walk-in Guest",
-        "email": "public_walkin@example.com",
+    payload = {
+        "fullName": "Verified Guest",
+        "email": "verified_guest@example.com",
         "phone": "+91 91234 56789",
         "roomId": "deluxe-room",
         "checkInDate": "2026-12-20",
@@ -343,14 +352,47 @@ def test_regression_public_inquiry_workflow(client):
         "guests": 2,
         "inquiryType": "Reservation Inquiry",
     }
-    resp = client.post("/api/inquiries", json=public_payload)
+    assert client.post("/api/inquiries", json=payload).status_code == 401
+
+    unverified_token = create_token(
+        sub="unverified-walkin-uuid",
+        email="verified_guest@example.com",
+        role="guest",
+        email_verified=False,
+    )
+    assert (
+        client.post(
+            "/api/inquiries",
+            json=payload,
+            headers={"Authorization": f"Bearer {unverified_token}"},
+        ).status_code
+        == 403
+    )
+
+    verified_token = create_token(
+        sub="verified-walkin-uuid",
+        email="verified_guest@example.com",
+        role="guest",
+        email_verified=True,
+    )
+    resp = client.post(
+        "/api/inquiries",
+        json=payload,
+        headers={"Authorization": f"Bearer {verified_token}"},
+    )
     assert resp.status_code == 201
     data = resp.json()
     assert "referenceId" in data
     assert data["referenceId"].startswith("GRD-")
     assert data["statusLabel"] == "Pending Confirmation"
-    # Verify non-authenticated inquiries are not bound to a user
-    assert data.get("userId") is None
+    assert data.get("claimToken") is None
+
+    my_resp = client.get(
+        "/api/inquiries/my",
+        headers={"Authorization": f"Bearer {verified_token}"},
+    )
+    assert my_resp.status_code == 200
+    assert any(item["referenceId"] == data["referenceId"] for item in my_resp.json())
 
 
 def test_regression_rag_chat_endpoint(client):

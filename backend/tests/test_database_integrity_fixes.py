@@ -277,6 +277,9 @@ def test_event_concierge_guest_limits_and_whitespace_feedback_validation():
     with TestClient(app) as client:
         ci = _future(10)
         co = _future(12)
+        guest_headers = {
+            "Authorization": f"Bearer {_jwt('uid-limits-guest', 'events@example.com', email_verified=True)}"
+        }
 
         # Private Event allows up to 200 guests (Banquet Hall documented capacity)
         ev_ok = client.post("/api/inquiries", json={
@@ -287,7 +290,7 @@ def test_event_concierge_guest_limits_and_whitespace_feedback_validation():
             "guests": 150,
             "roomId": "executive-suite",
             "inquiryType": "Private Event",
-        })
+        }, headers=guest_headers)
         assert ev_ok.status_code == 201
 
         # Private Event > 200 rejected
@@ -299,7 +302,7 @@ def test_event_concierge_guest_limits_and_whitespace_feedback_validation():
             "guests": 201,
             "roomId": "executive-suite",
             "inquiryType": "Private Event",
-        })
+        }, headers=guest_headers)
         assert ev_too_big.status_code == 422
 
         # Concierge Request allows up to 20 guests, rejects > 20
@@ -309,7 +312,7 @@ def test_event_concierge_guest_limits_and_whitespace_feedback_validation():
             "guests": 15,
             "roomId": "luxury-suite",
             "inquiryType": "Concierge Request",
-        })
+        }, headers=guest_headers)
         assert conc_ok.status_code == 201
 
         conc_too_big = client.post("/api/inquiries", json={
@@ -318,7 +321,7 @@ def test_event_concierge_guest_limits_and_whitespace_feedback_validation():
             "guests": 25,
             "roomId": "luxury-suite",
             "inquiryType": "Concierge Request",
-        })
+        }, headers=guest_headers)
         assert conc_too_big.status_code == 422
 
         # Standard room inquiry still enforces room occupancy limit (3 for deluxe-room)
@@ -328,7 +331,7 @@ def test_event_concierge_guest_limits_and_whitespace_feedback_validation():
             "guests": 5,
             "roomId": "deluxe-room",
             "inquiryType": "Reservation Inquiry",
-        })
+        }, headers=guest_headers)
         assert room_over.status_code == 422
 
         # Whitespace-only FeedbackRequest session_id rejected (422)
@@ -382,7 +385,10 @@ def test_inquiry_cross_account_isolation_and_verified_duplicate_linking():
             headers={"Authorization": f"Bearer {token_b}"},
         ).status_code == 403
 
-        # 3. Walk-in unowned inquiry requires verified email + one-time claimToken (duplicate re-submission never auto-links)
+        # 3. Anonymous & unverified submissions rejected; legacy unowned walk-in inquiry requires verified email + claimToken
+        from datetime import datetime, timezone
+        from app.db.inquiry_repo import get_inquiry_repository
+
         walkin_email = "walkin.link@example.com"
         walkin_payload = {
             "fullName": "Walk In",
@@ -394,23 +400,48 @@ def test_inquiry_cross_account_isolation_and_verified_duplicate_linking():
             "inquiryType": "Reservation Inquiry",
             "message": "Linking test",
         }
-        r_walkin = client.post("/api/inquiries", json=walkin_payload)
-        assert r_walkin.status_code == 201
-        ref_walkin = r_walkin.json()["referenceId"]
-        claim_token = r_walkin.json()["claimToken"]
-        assert claim_token
+        assert client.post("/api/inquiries", json=walkin_payload).status_code == 401
 
-        # Duplicate submission with verified token does NOT auto-link or leak claimToken
-        verified_token = _jwt("uid-walkin-user", walkin_email, email_verified=True)
-        dup_verified = client.post(
-            "/api/inquiries",
-            json=walkin_payload,
-            headers={"Authorization": f"Bearer {verified_token}"},
+        unverified_walkin = _jwt("uid-walkin-user", walkin_email, email_verified=False)
+        assert (
+            client.post(
+                "/api/inquiries",
+                json=walkin_payload,
+                headers={"Authorization": f"Bearer {unverified_walkin}"},
+            ).status_code
+            == 403
         )
-        assert dup_verified.status_code == 201
-        assert dup_verified.json()["referenceId"] == ref_walkin
-        assert dup_verified.json().get("claimToken") is None
-        assert client.get("/api/inquiries/my", headers={"Authorization": f"Bearer {verified_token}"}).json() == []
+
+        # Legacy unowned walk-in record seeded in SQLite still requires verified email + claimToken (never auto-links)
+        repo = get_inquiry_repository()
+        ref_walkin = "GRD-949401"
+        claim_token = "db-integrity-legacy-claim-token"
+        repo.create({
+            "referenceId": ref_walkin,
+            "receivedAt": datetime.now(timezone.utc).isoformat(),
+            "fullName": "Walk In",
+            "email": walkin_email,
+            "phone": "",
+            "checkInDate": walkin_payload["checkInDate"],
+            "checkOutDate": walkin_payload["checkOutDate"],
+            "guests": 2,
+            "roomId": "premium-room",
+            "inquiryType": "Reservation Inquiry",
+            "message": "Linking test",
+            "status": "Pending Confirmation",
+            "userId": None,
+            "claimTokenHash": repo.hash_claim_token(claim_token),
+            "adminNotes": "",
+            "assignedStaff": "",
+            "updatedAt": None,
+            "updatedBy": None,
+        })
+
+        # Subsequent submission by verified token does NOT hijack unowned walk-in record
+        verified_token = _jwt("uid-walkin-user", walkin_email, email_verified=True)
+        assert (
+            client.get("/api/inquiries/my", headers={"Authorization": f"Bearer {verified_token}"}).json() == []
+        )
 
         # Unverified token (or spoofed user_metadata.email_verified=True) cannot claim even with valid claimToken
         spoofed_token = _jwt(

@@ -104,7 +104,12 @@ def test_hotel_info_endpoint(client):
 
 
 def test_inquiry_submission_and_retrieval(client):
-    """Tests POST /api/inquiries saves inquiry and GET /api/inquiries retrieves it."""
+    """Tests POST /api/inquiries enforces verified auth and links to guest & admin retrieval."""
+    import jwt, time
+    from app.core.config import get_settings
+    settings = get_settings()
+    secret = settings.SUPABASE_JWT_SECRET or settings.SECRET_KEY
+
     payload = {
         "fullName": "Priya Sharma",
         "email": "priya.sharma@example.in",
@@ -116,30 +121,71 @@ def test_inquiry_submission_and_retrieval(client):
         "inquiryType": "Reservation Inquiry",
         "message": "Requesting quiet room facing campus."
     }
-    create_resp = client.post("/api/inquiries", json=payload)
+    assert client.post("/api/inquiries", json=payload).status_code == 401
+
+    unverified_guest_token = jwt.encode(
+        {
+            "sub": "guest-priya-chat-test",
+            "email": "priya.sharma@example.in",
+            "aud": "authenticated",
+            "exp": int(time.time()) + 3600,
+            "app_metadata": {"role": "guest"},
+        },
+        secret,
+        algorithm="HS256",
+    )
+    assert (
+        client.post(
+            "/api/inquiries",
+            json=payload,
+            headers={"Authorization": f"Bearer {unverified_guest_token}"},
+        ).status_code
+        == 403
+    )
+
+    verified_guest_token = jwt.encode(
+        {
+            "sub": "guest-priya-chat-test",
+            "email": "priya.sharma@example.in",
+            "email_verified": True,
+            "aud": "authenticated",
+            "exp": int(time.time()) + 3600,
+            "app_metadata": {"role": "guest"},
+        },
+        secret,
+        algorithm="HS256",
+    )
+    create_resp = client.post(
+        "/api/inquiries",
+        json=payload,
+        headers={"Authorization": f"Bearer {verified_guest_token}"},
+    )
     assert create_resp.status_code == 201
     created = create_resp.json()
     assert "referenceId" in created
     assert created["statusLabel"] == "Pending Confirmation"
+    assert created.get("claimToken") is None
+
+    # Verify guest sees the linked inquiry in /api/inquiries/my
+    my_resp = client.get("/api/inquiries/my", headers={"Authorization": f"Bearer {verified_guest_token}"})
+    assert my_resp.status_code == 200
+    assert any(i["referenceId"] == created["referenceId"] for i in my_resp.json())
 
     # Verify unauthenticated listing is blocked (HTTP 401)
     unauth_resp = client.get("/api/inquiries")
     assert unauth_resp.status_code == 401
 
     # Verify retrieval with admin authorization
-    import jwt, time
-    from app.core.config import get_settings
-    settings = get_settings()
     admin_token = jwt.encode(
         {
             "sub": "admin-chat-tester",
             "email": "admin@grandora.com",
             "aud": "authenticated",
             "exp": int(time.time()) + 3600,
-            "app_metadata": {"role": "admin"}
+            "app_metadata": {"role": "admin"},
         },
-        settings.SUPABASE_JWT_SECRET or settings.SECRET_KEY,
-        algorithm="HS256"
+        secret,
+        algorithm="HS256",
     )
     list_resp = client.get("/api/inquiries", headers={"Authorization": f"Bearer {admin_token}"})
     assert list_resp.status_code == 200
@@ -148,19 +194,39 @@ def test_inquiry_submission_and_retrieval(client):
 
 
 def test_inquiry_validation(client):
-    """Tests POST /api/inquiries rejects invalid input."""
+    """Tests POST /api/inquiries rejects invalid input for verified guests."""
+    import jwt, time
+    from app.core.config import get_settings
+    settings = get_settings()
+    secret = settings.SUPABASE_JWT_SECRET or settings.SECRET_KEY
+    verified_guest_token = jwt.encode(
+        {
+            "sub": "guest-validation-test",
+            "email": "valid@example.com",
+            "email_verified": True,
+            "aud": "authenticated",
+            "exp": int(time.time()) + 3600,
+            "app_metadata": {"role": "guest"},
+        },
+        secret,
+        algorithm="HS256",
+    )
+    headers = {"Authorization": f"Bearer {verified_guest_token}"}
+
     # Invalid email
-    bad_email_resp = client.post("/api/inquiries", json={
-        "fullName": "Test User",
-        "email": "not-an-email"
-    })
+    bad_email_resp = client.post(
+        "/api/inquiries",
+        json={"fullName": "Test User", "email": "not-an-email"},
+        headers=headers,
+    )
     assert bad_email_resp.status_code == 422 or bad_email_resp.status_code == 400
 
     # Short name
-    bad_name_resp = client.post("/api/inquiries", json={
-        "fullName": "",
-        "email": "valid@example.com"
-    })
+    bad_name_resp = client.post(
+        "/api/inquiries",
+        json={"fullName": "", "email": "valid@example.com"},
+        headers=headers,
+    )
     assert bad_name_resp.status_code == 422 or bad_name_resp.status_code == 400
 
 

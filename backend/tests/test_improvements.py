@@ -49,17 +49,20 @@ def client():
         yield test_client
 
 
-def _make_jwt(sub: str, email: str, role: str = "guest") -> str:
+def _make_jwt(sub: str, email: str, role: str = "guest", email_verified: bool = True) -> str:
     settings = get_settings()
     secret = settings.SUPABASE_JWT_SECRET or settings.SECRET_KEY
     now = int(time.time())
+    app_meta: dict = {"role": role}
+    if email_verified:
+        app_meta["email_verified"] = True
     payload = {
         "sub": sub,
         "email": email,
         "aud": "authenticated",
         "exp": now + 3600,
         "iat": now,
-        "app_metadata": {"role": role},
+        "app_metadata": app_meta,
     }
     if settings.SUPABASE_URL and "your-project-id" not in settings.SUPABASE_URL:
         payload["iss"] = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1"
@@ -244,6 +247,7 @@ def test_inquiry_validation_rejects_past_dates_bad_phone_and_over_occupancy(clie
     past_day = (date.today() - timedelta(days=3)).isoformat()
     future_in = (date.today() + timedelta(days=20)).isoformat()
     future_out = (date.today() + timedelta(days=22)).isoformat()
+    guest_headers = {"Authorization": f"Bearer {_make_jwt('uid-imp-val', 'valid.guest@example.com')}"}
 
     # Past check-in
     r_past = client.post("/api/inquiries", json={
@@ -252,7 +256,7 @@ def test_inquiry_validation_rejects_past_dates_bad_phone_and_over_occupancy(clie
         "checkInDate": past_day,
         "checkOutDate": future_out,
         "roomId": "deluxe-room",
-    })
+    }, headers=guest_headers)
     assert r_past.status_code == 422
 
     # Invalid phone (too short)
@@ -263,7 +267,7 @@ def test_inquiry_validation_rejects_past_dates_bad_phone_and_over_occupancy(clie
         "checkInDate": future_in,
         "checkOutDate": future_out,
         "roomId": "deluxe-room",
-    })
+    }, headers=guest_headers)
     assert r_phone.status_code == 422
 
     # Exceeds Deluxe Room max guests (3)
@@ -273,7 +277,7 @@ def test_inquiry_validation_rejects_past_dates_bad_phone_and_over_occupancy(clie
         "guests": 5,
         "roomId": "deluxe-room",
         "inquiryType": "Reservation Inquiry",
-    })
+    }, headers=guest_headers)
     assert r_occ.status_code == 422
 
 
@@ -281,6 +285,7 @@ def test_inquiry_duplicate_submission_is_idempotent(client):
     get_rate_limiter().reset()
     ci = (date.today() + timedelta(days=30)).isoformat()
     co = (date.today() + timedelta(days=32)).isoformat()
+    guest_headers = {"Authorization": f"Bearer {_make_jwt('uid-imp-dup', 'double.click@example.com')}"}
     payload = {
         "fullName": "Double Click Guest",
         "email": "double.click@example.com",
@@ -292,8 +297,8 @@ def test_inquiry_duplicate_submission_is_idempotent(client):
         "inquiryType": "Reservation Inquiry",
         "message": "High floor if possible",
     }
-    r1 = client.post("/api/inquiries", json=payload)
-    r2 = client.post("/api/inquiries", json=payload)
+    r1 = client.post("/api/inquiries", json=payload, headers=guest_headers)
+    r2 = client.post("/api/inquiries", json=payload, headers=guest_headers)
     assert r1.status_code == 201 and r2.status_code == 201
     assert r1.json()["referenceId"] == r2.json()["referenceId"]
 

@@ -71,31 +71,62 @@ def isolated_claim_env(tmp_path: Path, monkeypatch):
         yield TestClient(app), repo, db_mgr
 
 
-def _create_anonymous_inquiry(client: TestClient, email: str = "guest5c@example.org") -> tuple[str, str]:
-    res = client.post(
-        "/api/inquiries",
-        json={
-            "fullName": "Kavya Menon",
-            "email": email,
-            "phone": "+91 98765 43210",
-            "checkInDate": (datetime.now(timezone.utc) + timedelta(days=20)).strftime("%Y-%m-%d"),
-            "checkOutDate": (datetime.now(timezone.utc) + timedelta(days=22)).strftime("%Y-%m-%d"),
-            "guests": 2,
-            "roomId": "deluxe-room",
-            "inquiryType": "Reservation Inquiry",
-            "message": "Step 5C claim test",
-        },
-    )
-    assert res.status_code == 201
-    body = res.json()
-    assert body["referenceId"].startswith("GRD-")
-    assert body["claimToken"]
-    return body["referenceId"], body["claimToken"]
+def _seed_legacy_unowned_inquiry(
+    repo: InquiryRepository,
+    ref_id: str,
+    email: str = "guest5c@example.org",
+    claim_token: str = "step5c-legacy-claim-secret-token-value",
+) -> tuple[str, str]:
+    repo.create({
+        "referenceId": ref_id,
+        "receivedAt": datetime.now(timezone.utc).isoformat(),
+        "fullName": "Kavya Menon",
+        "email": email,
+        "phone": "+91 98765 43210",
+        "checkInDate": (datetime.now(timezone.utc) + timedelta(days=20)).strftime("%Y-%m-%d"),
+        "checkOutDate": (datetime.now(timezone.utc) + timedelta(days=22)).strftime("%Y-%m-%d"),
+        "guests": 2,
+        "roomId": "deluxe-room",
+        "inquiryType": "Reservation Inquiry",
+        "message": "Step 5C claim test",
+        "status": "Pending Confirmation",
+        "userId": None,
+        "claimTokenHash": repo.hash_claim_token(claim_token),
+        "adminNotes": "",
+        "assignedStaff": "",
+        "updatedAt": None,
+        "updatedBy": None,
+    })
+    return ref_id, claim_token
 
 
 def test_successful_claim_updates_guest_inquiries_and_prevents_replay(isolated_claim_env):
-    client, _repo, _db = isolated_claim_env
-    ref_id, claim_token = _create_anonymous_inquiry(client, "kavya@example.org")
+    client, repo, _db = isolated_claim_env
+    # Anonymous & unverified POST /api/inquiries submissions are rejected
+    assert client.post(
+        "/api/inquiries",
+        json={
+            "fullName": "Kavya Menon",
+            "email": "kavya@example.org",
+            "guests": 2,
+            "roomId": "deluxe-room",
+            "inquiryType": "Reservation Inquiry",
+        },
+    ).status_code == 401
+    unverified_jwt = _mint_jwt("uid-kavya", "kavya@example.org", email_verified=False)
+    assert client.post(
+        "/api/inquiries",
+        json={
+            "fullName": "Kavya Menon",
+            "email": "kavya@example.org",
+            "guests": 2,
+            "roomId": "deluxe-room",
+            "inquiryType": "Reservation Inquiry",
+        },
+        headers={"Authorization": f"Bearer {unverified_jwt}"},
+    ).status_code == 403
+
+    ref_id, claim_token = _seed_legacy_unowned_inquiry(repo, "GRD-505001", "kavya@example.org")
     owner_jwt = _mint_jwt("uid-kavya", "kavya@example.org", email_verified=True)
 
     # Before claiming, guest has no owned inquiries
@@ -132,7 +163,7 @@ def test_successful_claim_updates_guest_inquiries_and_prevents_replay(isolated_c
 
 def test_rejects_expired_invalid_unverified_and_cross_account_claims(isolated_claim_env):
     client, repo, db_mgr = isolated_claim_env
-    ref_id, claim_token = _create_anonymous_inquiry(client, "owner5c@example.org")
+    ref_id, claim_token = _seed_legacy_unowned_inquiry(repo, "GRD-505002", "owner5c@example.org", "step5c-owner-claim-token")
 
     owner_jwt = _mint_jwt("uid-owner", "owner5c@example.org", email_verified=True)
     other_jwt = _mint_jwt("uid-attacker", "attacker@example.org", email_verified=True)
@@ -194,7 +225,7 @@ def test_rejects_expired_invalid_unverified_and_cross_account_claims(isolated_cl
         assert row["user_id"] is None
 
     # Concurrent race on a fresh inquiry -> strictly 1 succeeds
-    race_ref, race_tok = _create_anonymous_inquiry(client, "race5c@example.org")
+    race_ref, race_tok = _seed_legacy_unowned_inquiry(repo, "GRD-505003", "race5c@example.org", "step5c-race-claim-token")
 
     def _claim(idx: int) -> bool:
         return repo.link_owner_if_unowned(

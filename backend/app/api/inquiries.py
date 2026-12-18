@@ -24,7 +24,6 @@ from app.core.auth import (
     AuthenticatedUser,
     get_current_user,
     require_admin,
-    get_optional_user,
     resolve_verified_email_status,
 )
 from app.db.inquiry_repo import get_inquiry_repository
@@ -75,19 +74,29 @@ def _generate_unique_reference_id(repo) -> str:
 async def submit_inquiry(
     inquiry: InquirySubmission,
     background_tasks: BackgroundTasks,
-    user: Optional[AuthenticatedUser] = Depends(get_optional_user),
+    current_user: AuthenticatedUser = Depends(get_current_user),
     _rate: None = Depends(rate_limit_inquiry),
     _api_key: str = Depends(verify_api_key),
 ) -> InquiryConfirmation:
     """
     Submits a guest inquiry for reservations, rate confirmation, or event spaces.
-    Anonymous submissions receive a one-time cryptographic `claimToken` (only hashed in DB)
-    and never auto-link via duplicate submission guesses.
+    Requires an authenticated Supabase user (HTTP 401 otherwise) with a server-verified
+    email address (HTTP 403 otherwise) and binds the inquiry strictly to the account UUID.
     """
-    repo = get_inquiry_repository()
-    verified_user_id = user.id if user else None
+    is_verified = await resolve_verified_email_status(current_user)
+    if not is_verified or not current_user.email:
+        logger.warning(
+            f"Rejected unverified inquiry submission attempt by user '{current_user.id}'"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email address before submitting an inquiry.",
+        )
 
-    # Idempotent accidental double-submission guard (never mutates ownership or leaks claimToken)
+    repo = get_inquiry_repository()
+    verified_user_id = current_user.id
+
+    # Idempotent accidental double-submission guard scoped to the verified guest account
     try:
         recent_dup = repo.find_recent_duplicate(
             email=inquiry.email,
@@ -96,7 +105,11 @@ async def submit_inquiry(
             check_out_date=inquiry.checkOutDate,
             within_minutes=5,
         )
-        if recent_dup and (recent_dup.get("message") or "").strip() == (inquiry.message or "").strip():
+        if (
+            recent_dup
+            and recent_dup.get("userId") == verified_user_id
+            and (recent_dup.get("message") or "").strip() == (inquiry.message or "").strip()
+        ):
             existing_ref = recent_dup["referenceId"]
             logger.info(f"Prevented duplicate inquiry submission; returning existing reference '{existing_ref}'.")
             return InquiryConfirmation(
@@ -115,8 +128,6 @@ async def submit_inquiry(
 
     reference_id = _generate_unique_reference_id(repo)
     now_iso = datetime.now(timezone.utc).isoformat()
-    raw_claim_token = secrets.token_urlsafe(32) if verified_user_id is None else None
-    claim_token_hash = repo.hash_claim_token(raw_claim_token) if raw_claim_token else None
 
     record: Dict[str, Any] = {
         "referenceId": reference_id,
@@ -132,7 +143,7 @@ async def submit_inquiry(
         "message": inquiry.message.strip() if inquiry.message else "",
         "status": "Pending Confirmation",
         "userId": verified_user_id,
-        "claimTokenHash": claim_token_hash,
+        "claimTokenHash": None,
         "adminNotes": "",
         "assignedStaff": "",
         "updatedAt": None,
@@ -153,7 +164,7 @@ async def submit_inquiry(
         background_tasks.add_task(email_svc.notify_inquiry_logged, record, repo.db)
 
     logger.info(
-        f"Inquiry logged: {reference_id} (User: {verified_user_id or 'anonymous public'}) [{inquiry.inquiryType}]"
+        f"Inquiry logged: {reference_id} (User: {verified_user_id}) [{inquiry.inquiryType}]"
     )
 
     return InquiryConfirmation(
@@ -165,7 +176,7 @@ async def submit_inquiry(
             f"under reference {reference_id} for written follow-up by the Front Desk (Phone: 9692229676). "
             f"Please note that an inquiry is not a confirmed reservation until confirmed in writing."
         ),
-        claimToken=raw_claim_token,
+        claimToken=None,
     )
 
 
